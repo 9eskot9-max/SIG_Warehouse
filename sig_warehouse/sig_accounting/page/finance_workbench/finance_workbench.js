@@ -246,11 +246,21 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
             const draftJournals = $(this).attr('data-draft-journal-filter') === '1';
             const navigation = frappe.set_route(...route);
             if (draftJournals) {
-                Promise.resolve(navigation).then(() => {
-                    const list = frappe.get_list_view('Journal Entry');
-                    if (!list?.filter_area) throw new Error(__('Journal filters are unavailable.'));
-                    return list.filter_area.clear(false)
-                        .then(() => list.filter_area.add([['Journal Entry', 'docstatus', '=', 0]]));
+                Promise.resolve(navigation).then(async () => {
+                    // set_route can resolve before the list finishes initializing.
+                    // Stop if the user navigates away while the list is loading.
+                    for (let attempt = 0; attempt < 100; attempt++) {
+                        const route = frappe.get_route() || [];
+                        if (route[0] !== 'List' || route[1] !== 'Journal Entry') return;
+                        const list = frappe.get_list_view('Journal Entry');
+                        if (list?.filter_area) {
+                            await list.filter_area.clear(false);
+                            await list.filter_area.add([['Journal Entry', 'docstatus', '=', 0]]);
+                            return;
+                        }
+                        await new Promise((resolve) => setTimeout(resolve, 100));
+                    }
+                    throw new Error(__('Journal filters are unavailable.'));
                 }).catch(() => frappe.msgprint(__('Could not apply the Draft filter. Select Document Status → Draft in the journal list.')));
             }
         }
