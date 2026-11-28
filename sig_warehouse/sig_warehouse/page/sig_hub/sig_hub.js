@@ -89,6 +89,16 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
             });
             button(details, __('My employee record'), () => frappe.set_route('Form', 'Employee', employeeName));
 
+            function correctAttendance(date) {
+                const values = {
+                    employee: employeeName,
+                    subject: __('Attendance correction'),
+                    raised_via: 'Manual'
+                };
+                if (date) values.details = __('Attendance date: {0}', [frappe.datetime.str_to_user(date)]);
+                frappe.new_doc('SIG HR Ticket', values);
+            }
+
             if (frappe.model.can_read('Employee Checkin')) {
                 frappe.call({
                     method: 'frappe.client.get_list',
@@ -110,11 +120,18 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
                     });
                     if (grouped.size) {
                         const table = $('<table class="sig-hub-attendance"><thead><tr></tr></thead><tbody></tbody></table>').appendTo(panel);
-                        [__('Date'), __('IN'), __('OUT')].forEach((label) => $('<th scope="col"></th>').text(label).appendTo(table.find('tr')));
+                        [__('Date'), __('IN'), __('OUT'), ''].forEach((label) => $('<th scope="col"></th>').text(label).appendTo(table.find('tr')));
                         [...grouped.entries()].slice(0, 5).forEach(([date, punches]) => {
                             const row = $('<tr></tr>').appendTo(table.find('tbody'));
                             [frappe.datetime.str_to_user(date), punches.in.join(', ') || '—', punches.out.join(', ') || '—']
                                 .forEach((value) => $('<td></td>').text(value).appendTo(row));
+                            if (frappe.model.can_create('SIG HR Ticket')) {
+                                const cell = $('<td></td>').appendTo(row);
+                                $('<button type="button" class="sig-hub-link"></button>').text(__('Report issue')).appendTo(cell)
+                                    .on('click', () => correctAttendance(date));
+                            } else {
+                                $('<td></td>').appendTo(row);
+                            }
                         });
                         if ([...grouped.values()].some((punches) => punches.other.length)) {
                             panel.append($('<p class="sig-hub-message"></p>').text(__('Some check-ins have no IN or OUT type. Open My check-ins to review them.')));
@@ -122,9 +139,7 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
                     }
                     button(attendance, __('My check-ins'), () => openList('Employee Checkin', employeeName));
                     if (frappe.model.can_create('SIG HR Ticket')) {
-                        button(attendance, __('Report a missing or incorrect punch'), () => {
-                            frappe.new_doc('SIG HR Ticket', { employee: employeeName, subject: __('Attendance correction'), raised_via: 'Manual' });
-                        });
+                        button(attendance, __('Report a missing or incorrect punch'), () => correctAttendance());
                     }
                 }).catch(() => message(attendance, __('Check-ins could not be loaded.')));
             } else {
