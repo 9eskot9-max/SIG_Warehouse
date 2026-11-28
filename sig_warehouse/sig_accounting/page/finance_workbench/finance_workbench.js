@@ -234,6 +234,32 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         ${section(__('Reference and setup'), __('Use less-frequent finance masters and reporting references.'), references)}
         <p class="sig-finance-footnote">${__('This page is navigation only. It does not create or post accounting entries; document, workflow, and report permissions remain enforced by ERPNext.')}</p>`);
 
+    const openDraftJournals = async (route) => {
+        const isJournalList = () => frappe.get_route_str() === 'List/Journal Entry/List';
+        const from = frappe.get_route_str();
+        await frappe.set_route(...route);
+
+        // Wait for Desk to finish restoring the list's saved layout before replacing its filters.
+        for (let attempt = 0; attempt < 100; attempt++) {
+            if (isJournalList()) {
+                const list = frappe.get_list_view('Journal Entry');
+                if (list?.filter_area && list.data && (!list.list_filter || list.list_filter._initial_layout_restored)) {
+                    await list.filter_area.clear(false);
+                    if (!isJournalList()) return;
+                    await list.filter_area.set([['Journal Entry', 'docstatus', '=', '0']]);
+                    if (!isJournalList()) return;
+                    list.start = 0;
+                    await list.refresh();
+                    return;
+                }
+            } else if (frappe.get_route_str() !== from) {
+                return;
+            }
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        throw new Error('Journal Entry list did not finish loading');
+    };
+
     root.find('.sig-finance-card').on('click', function () {
         let route;
         let routeOptions;
@@ -244,9 +270,12 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         if (Array.isArray(route) && route.length) {
             const draftJournals = $(this).attr('data-draft-journal-filter') === '1';
             if (draftJournals) {
-                // Qualify the built-in field: Frappe's route parser cannot resolve it through DocType metadata.
-                frappe.route_options = { 'Journal Entry.docstatus': 0 };
-            } else if (routeOptions) {
+                openDraftJournals(route).catch(() => {
+                    frappe.msgprint(__('Could not apply the Draft filter. Select Document Status = Draft in Journal Entry.'));
+                });
+                return;
+            }
+            if (routeOptions) {
                 frappe.route_options = routeOptions;
             }
             frappe.set_route(...route);
