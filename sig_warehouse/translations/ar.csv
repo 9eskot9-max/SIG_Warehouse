@@ -890,3 +890,22 @@ Own-transfer pair,زوج تحويل ذاتي
 Clear Link,مسح الربط
 Manual drafting requires exactly one reviewed movement.,يتطلب إنشاء المسودة اليدوي حركة واحدة تمت مراجعتها بالضبط.
 Give at most 100 route decisions.,أدخل 100 قرار مسار كحد أقصى
+See your assigned work and what needs your attention.,اطلع على مهامك وما يحتاج إلى انتباهك.
+Needs my attention,يحتاج إلى انتباهي
+My attendance,حضوري
+My requests,طلباتي
+My details and documents,بياناتي ومستنداتي
+Employee information is unavailable for your role.,بيانات الموظف غير متاحة لدورك.
+No active employee record is linked to this login.,لا يوجد سجل موظف نشط مرتبط بحسابك.
+No recorded document renewal is due within 30 days.,لا يوجد تجديد مسجل للمستندات خلال 30 يوماً.
+Check-ins could not be loaded.,تعذر تحميل تسجيلات الحضور.
+No check-ins found.,لا توجد تسجيلات حضور.
+Check-ins are unavailable for your role.,تسجيلات الحضور غير متاحة لدورك.
+Report a missing or incorrect punch,الإبلاغ عن تسجيل مفقود أو غير صحيح
+Attendance correction,تصحيح تسجيل الحضور
+Ask HR,طلب من الموارد البشرية
+No HR requests found.,لا توجد طلبات للموارد البشرية.
+HR requests could not be loaded.,تعذر تحميل طلبات الموارد البشرية.
+HR requests are unavailable for your role.,طلبات الموارد البشرية غير متاحة لدورك.
+Employee information could not be loaded.,تعذر تحميل بيانات الموظف.
+Some check-ins have no IN or OUT type. Open My check-ins to review them.,بعض التسجيلات لا تحدد الدخول أو الخروج. افتح تسجيلات حضوري لمراجعتها.

@@ -27,13 +27,10 @@
             allowNativeOnceKey: 'sig_projects_allow_native_workspace_once',
             roleAny: ['Projects Manager', 'Projects User', 'SIG Field Ops', 'System Manager']
         },
-        // "SIG - My Work" is open to every user, but its replacement Page is limited to the Employee roles.
-        // roleAny keeps users without those roles (finance, warehouse, ops staff) on the native workspace
-        // instead of sending them to a Page they cannot open.
+        // The all-user My Page retains the native workspace escape.
         'sig-my-work': {
-            route: 'employee-workbench',
-            allowNativeOnceKey: 'sig_my_work_allow_native_workspace_once',
-            roleAny: ['Employee', 'Employee Self Service', 'HR User', 'HR Manager', 'System Manager']
+            route: 'sig-hub',
+            allowNativeOnceKey: 'sig_my_work_allow_native_workspace_once'
         },
         // Petty cash reviewers enter through the one review Page. The Workspace
         // remains available to non-review roles for its separate finance tools.
