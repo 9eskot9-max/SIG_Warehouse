@@ -47,7 +47,6 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
     ];
 
     const tawalAndOperations = [
-        {variant: 'navy', title: __('Bank movement router'), iconSvg: '<svg viewBox="0 0 48 48" fill="none"><svg x="3" y="3" width="36" height="36" viewBox="0 0 24 24" fill="#e3ecf6" stroke="#386c91" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" color="#386c91"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg><circle cx="36" cy="36" r="9" fill="#386c91" stroke="#fff" stroke-width="2"/><svg x="30.5" y="30.5" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" color="#fff"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg></svg>', description: __('Review SNB and Alinma bank evidence and save accountant routing decisions.'), roleAny: ['System Manager', 'Accounts User', 'Accounts Manager'], doctype: 'SNB Movement Review', route: ['snb-movement-router']},
         {
             variant: 'navy',
             title: __('Tawal customer invoices'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><rect x=\"3\" y=\"3\" width=\"34\" height=\"34\" rx=\"8\" fill=\"#2b5a82\"/><text x=\"20\" y=\"20.5\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Segoe UI,Arial,sans-serif\" font-weight=\"700\" font-size=\"24\" fill=\"#fff\">T</text><circle cx=\"36\" cy=\"36\" r=\"9\" fill=\"#386c91\" stroke=\"#fff\" stroke-width=\"2\"/><svg x=\"30.5\" y=\"30.5\" width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#fff\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /><path d=\"M10 13h4M10 17h4\" /></svg></svg>",
@@ -152,7 +151,7 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
             description: __('Review draft journals before an authorized accountant submits them.'),
             doctype: 'Journal Entry',
             route: ['List', 'Journal Entry', 'List'],
-            routeOptions: {docstatus: 0},
+            draftJournalFilter: true,
             metric: {
                 key: 'unsubmitted-journals', function: 'Count',
                 filters: [['Journal Entry', 'docstatus', '=', 0]]
@@ -167,7 +166,7 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
 
     const specialist = [
         {variant: 'warn', title: __('Petty cash'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><svg x=\"6\" y=\"6\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"#e1efe7\" stroke=\"#386c91\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#386c91\"><rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\" /><circle cx=\"12\" cy=\"12\" r=\"2\" /><path d=\"M6 12h.01M18 12h.01\" /></svg></svg>", description: __('Review receipts, create draft clearance journals, and follow Finance submission.'), roleAny: ['System Manager', 'Accounts User', 'Accounts Manager'], doctype: 'SIG PC Transaction', route: ['pc-invoice-review'],
-            metric: {key: 'pc-pending-review', function: 'Count', filters: [['SIG PC Transaction', 'closure_status', 'in', ['Draft', 'Needs Review']]]}},
+            metric: {key: 'pc-pending-review', pendingReceipts: true}},
         {variant: 'navy', title: __('ZATCA Integrations'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><svg x=\"6\" y=\"6\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#386c91\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#386c91\"><rect width=\"5\" height=\"5\" x=\"3\" y=\"3\" rx=\"1\" /><rect width=\"5\" height=\"5\" x=\"16\" y=\"3\" rx=\"1\" /><rect width=\"5\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" /><path d=\"M21 16h-3a2 2 0 0 0-2 2v3\" /><path d=\"M21 21v.01\" /><path d=\"M12 7v3a2 2 0 0 1-2 2H7\" /><path d=\"M3 12h.01\" /><path d=\"M12 3h.01\" /><path d=\"M12 16v.01\" /><path d=\"M16 12h1\" /><path d=\"M21 12v.01\" /><path d=\"M12 21v-1\" /></svg></svg>", description: __('Review tax-compliance evidence linked to the source invoice.'), roleAny: ['System Manager', 'Accounts User', 'Accounts Manager'], route: ['Workspaces', 'ZATCA Integrations']}
     ];
 
@@ -200,7 +199,8 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
             : '';
         return `<button type="button" class="sig-finance-card sig-finance-card--${item.variant || 'slate'} ${compact ? 'sig-finance-card-compact' : ''}"
                     data-route="${frappe.utils.escape_html(JSON.stringify(item.route))}"
-                    data-route-options="${frappe.utils.escape_html(JSON.stringify(item.routeOptions || null))}">
+                    data-route-options="${frappe.utils.escape_html(JSON.stringify(item.routeOptions || null))}"
+                    data-draft-journal-filter="${item.draftJournalFilter ? '1' : '0'}">
             <span class="sig-finance-card-top">${icon}</span>
             <span class="sig-finance-card-title">${frappe.utils.escape_html(item.title)}</span>
             ${item.metric ? `<span class="sig-finance-metric" data-metric-key="${frappe.utils.escape_html(item.metric.key)}">â€”</span>` : ''}${detail}
@@ -228,7 +228,7 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         ${section(__('Sales and collections'), __('Customer billing and receivable review, including the Tawal customer lane.'), collections)}
         ${section(__('Purchasing and payables'), __('Supplier invoice review after the Purchase Order and receipt handoff.'), payables)}
         ${section(__('Purchasing documents'), __('Open purchase orders and quotations.'), purchasingDocuments, false)}
-        ${section(__('Operational follow-up and positions'), __('Tawal customer review, payment processing, SNB-linked entries, supplier exposure, and draft journals from SIG Accounting.'), tawalAndOperations)}
+        ${section(__('Operational follow-up and positions'), __('Tawal customer review, payment processing, supplier exposure, and draft journals.'), tawalAndOperations)}
         ${section(__('Reconciliation and evidence'), __('Review source evidence before matching, approval, or posting.'), review)}
         ${section(__('Specialist finance lanes'), __('Separate controlled workspaces for petty cash and tax-compliance evidence.'), specialist)}
         ${section(__('Reference and setup'), __('Use less-frequent finance masters and reporting references.'), references)}
@@ -242,13 +242,27 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         try { routeOptions = JSON.parse($(this).attr('data-route-options') || 'null'); }
         catch (e) { routeOptions = null; }
         if (routeOptions) frappe.route_options = routeOptions;
-        if (Array.isArray(route) && route.length) frappe.set_route(...route);
+        if (Array.isArray(route) && route.length) {
+            const draftJournals = $(this).attr('data-draft-journal-filter') === '1';
+            const navigation = frappe.set_route(...route);
+            if (draftJournals) {
+                Promise.resolve(navigation).then(() => {
+                    const list = frappe.get_list_view('Journal Entry');
+                    if (!list?.filter_area) throw new Error(__('Journal filters are unavailable.'));
+                    return list.filter_area.clear(false)
+                        .then(() => list.filter_area.add([['Journal Entry', 'docstatus', '=', 0]]));
+                }).catch(() => frappe.msgprint(__('Could not apply the Draft filter. Select Document Status → Draft in the journal list.')));
+            }
+        }
     });
 
     // Cards with a live count: the Tawal/SNB positions and the petty cash review queue.
     [...tawalAndOperations, ...specialist].forEach((item) => {
         if (!item.metric || !canOpen(item)) return;
-        frappe.call({
+        const request = item.metric.pendingReceipts ? frappe.call({
+            method: 'sig_warehouse.sig_warehouse.pc_journal.pending_receipts',
+            type: 'POST'
+        }).then((response) => Array.isArray(response.message) ? response.message.length : null) : frappe.call({
             method: 'frappe.desk.doctype.number_card.number_card.get_result',
             args: {
                 doc: JSON.stringify({
@@ -258,8 +272,9 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
                 }),
                 filters: JSON.stringify(item.metric.filters)
             }
-        }).then((response) => {
-            const value = Number(response.message);
+        }).then((response) => response.message);
+        request.then((result) => {
+            const value = result == null ? NaN : Number(result);
             const formatted = Number.isFinite(value)
                 ? new Intl.NumberFormat(language.replace('_', '-'), {maximumFractionDigits: 0}).format(value)
                 : 'â€”';
