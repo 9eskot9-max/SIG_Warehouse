@@ -15,6 +15,14 @@
   {
    "added": 0,
    "hidden": 0,
+   "icon": "user",
+   "link_to": "SIG - My Work",
+   "link_type": "Workspace",
+   "title": "My Page"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
    "icon": "sig-finance",
    "link_to": "SIG Accounting",
    "link_type": "Workspace",

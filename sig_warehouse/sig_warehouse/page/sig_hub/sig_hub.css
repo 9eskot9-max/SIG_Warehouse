@@ -17,3 +17,17 @@
 .sig-hub-task span { color: #53657d; flex-shrink: 0; }
 .sig-hub-task:hover { text-decoration: none; color: #1e7ffc; }
 .sig-hub-add { float: inline-end; border: 1px solid #cddfeb; border-radius: 6px; background: #fff; color: #1269bf; padding: 5px 9px; font-size: 13px; }
+
+.sig-hub-dashboard { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.sig-hub-dashboard .sig-hub-section h2 { margin: 20px 0 10px; }
+.sig-hub-panel { background: #fff; border: 1px solid #dbe3f0; border-radius: 8px; padding: 0 16px; }
+.sig-hub-personal-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid #edf1f5; }
+.sig-hub-message { margin: 0; padding: 14px 0; color: #53657d; }
+.sig-hub-link { display: inline-block; border: 0; background: transparent; color: #1269bf; padding: 10px 12px 10px 0; text-align: start; }
+.sig-hub-link:hover { text-decoration: underline; }
+@media (max-width: 800px) { .sig-hub-dashboard { grid-template-columns: 1fr; } }
+
+.sig-hub-native { margin-top: 12px; background: transparent; border: 1px solid #8aa4c1; border-radius: 6px; color: #fff; padding: 5px 9px; }
+.sig-hub-attendance { border-collapse: collapse; width: 100%; text-align: start; }
+.sig-hub-attendance th, .sig-hub-attendance td { padding: 9px 5px; border-bottom: 1px solid #edf1f5; text-align: start; vertical-align: top; }
+.sig-hub-attendance th { color: #53657d; font-size: 12px; }
