@@ -28,6 +28,8 @@ class Record(dict):
 
     def check_permission(self, ptype):
         self.trace.append(("permission", self.doctype, ptype))
+        if self.doctype == "SIG PC Transaction" and ptype == "read" and self.fake.deny_read:
+            raise Denied("Native receipt read denied")
 
     def insert(self, **kwargs):
         assert kwargs == {}, "Accounting insertion must use native permissions"
@@ -56,7 +58,7 @@ def app(monkeypatch):
     fake.PermissionError = Denied
     fake.session = types.SimpleNamespace(user="reviewer@example.com")
     fake.flags = types.SimpleNamespace()
-    fake.deny_insert, fake.journals, fake.trace, fake.legacy = False, {}, [], []
+    fake.deny_insert, fake.deny_read, fake.journals, fake.trace, fake.legacy = False, False, {}, [], []
 
     def throw(message, exc=None):
         raise (exc or RuntimeError)(message)
@@ -703,6 +705,28 @@ def test_remove_denies_out_of_scope_and_self(app):
     context["actor"] = context["employees"][0]
     with pytest.raises(Denied, match="own receipts"):
         module.set_receipt_removed(receipt.name, expected_modified=STAMP, reason="Duplicate")
+    assert not receipt.get("pc_removed")
+
+
+def test_remove_does_not_require_an_erp_employee_match(app):
+    module, fake, receipt, context = app
+    context["roles"] = {"Accounts Manager"}
+    receipt.employee_name = "WhatsApp sender +966500000000"
+    result = module.set_receipt_removed(receipt.name, expected_modified=STAMP,
+                                        reason="Unmatched sender duplicate")
+    assert result == {"ok": True, "removed": True}
+    assert receipt.pc_removed == 1
+    assert ("permission", "SIG PC Transaction", "read") in fake.trace
+
+
+def test_remove_still_requires_existing_receipt_read_access(app):
+    module, fake, receipt, context = app
+    context["roles"] = {"Accounts Manager"}
+    receipt.employee_name = "WhatsApp sender +966500000000"
+    fake.deny_read = True
+    with pytest.raises(Denied, match="Native receipt read denied"):
+        module.set_receipt_removed(receipt.name, expected_modified=STAMP,
+                                   reason="Unmatched sender duplicate")
     assert not receipt.get("pc_removed")
 
 

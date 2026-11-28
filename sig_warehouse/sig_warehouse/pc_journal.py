@@ -90,6 +90,27 @@ def _authorize(doc, context):
     return employee
 
 
+def _authorize_removal(doc, context):
+    """Authorize removal against existing receipt read access, not employee linkage.
+
+    WhatsApp can deliver receipts from people who are not ERP Employees. The
+    existing DocType read gate still applies; scoped reviewers retain their
+    Employee review scope, while broad Finance reviewers can remove an
+    unmatched receipt already visible to them.
+    """
+    if not context["roles"].intersection(REVIEWERS):
+        _deny("You need an authorised petty-cash reviewer role.")
+    if context.get("scope_error") and not context["roles"].intersection(FINANCE):
+        _deny("Petty-cash reviewer scopes need administrator review before changing this receipt.")
+    doc.check_permission("read")
+    employee = _resolve(doc.employee_name, context)
+    if employee and context["actor"] and context["actor"].name == employee.name:
+        _deny("Your own receipts require an independent reviewer.")
+    if employee and not context["roles"].intersection(FINANCE) and not _in_scope(employee, context):
+        _deny("You are not assigned to review this Employee's petty cash.")
+    return employee
+
+
 def transaction_query_conditions(user=None):
     """Scope native lists/counts/searches before pagination, using actual sender values."""
     context = _context(user)
@@ -579,7 +600,7 @@ def removed_receipts():
 def set_receipt_removed(transaction_id, expected_modified=None, reason=None, restore=0):
     context = _context()
     doc = _locked_receipt(transaction_id)
-    _authorize(doc, context)
+    _authorize_removal(doc, context)
     if not expected_modified or get_datetime(expected_modified) != get_datetime(doc.modified):
         frappe.throw("Reload the receipt before changing its removal status.")
     restoring = str(restore) == "1"
