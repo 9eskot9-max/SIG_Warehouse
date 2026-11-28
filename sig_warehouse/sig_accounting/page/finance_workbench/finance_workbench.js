@@ -241,42 +241,15 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         catch (e) { return; }
         try { routeOptions = JSON.parse($(this).attr('data-route-options') || 'null'); }
         catch (e) { routeOptions = null; }
-        if (routeOptions) frappe.route_options = routeOptions;
         if (Array.isArray(route) && route.length) {
             const draftJournals = $(this).attr('data-draft-journal-filter') === '1';
-            const sourceRouteKey = (frappe.get_route() || []).map((part) => String(part).toLowerCase()).join('/');
-            const sourcePath = window.location.pathname.toLowerCase().replace(/\/+$/, '');
-            const navigation = frappe.set_route(...route);
             if (draftJournals) {
-                Promise.resolve(navigation).then(async () => {
-                    // set_route can resolve before the list finishes initializing.
-                    // Stop if the user navigates away while the list is loading.
-                    for (let attempt = 0; attempt < 100; attempt++) {
-                        const route = frappe.get_route() || [];
-                        const routeKey = route.map((part) => String(part).toLowerCase()).join('/');
-                        const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
-                        const journalListRoute = routeKey === 'list/journal entry'
-                            || routeKey === 'accounts/journal-entry/view/list'
-                            || routeKey.endsWith('/journal-entry/view/list')
-                            || path.endsWith('/journal-entry/view/list');
-                        if (!journalListRoute) {
-                            // Allow the router to finish the source-to-list transition,
-                            // but stop if the user chooses a different destination.
-                            if (routeKey !== sourceRouteKey || path !== sourcePath) return;
-                            await new Promise((resolve) => setTimeout(resolve, 100));
-                            continue;
-                        }
-                        const list = frappe.get_list_view('Journal Entry');
-                        if (list?.filter_area) {
-                            await list.filter_area.clear(false);
-                            await list.filter_area.add([['Journal Entry', 'docstatus', '=', 0]]);
-                            return;
-                        }
-                        await new Promise((resolve) => setTimeout(resolve, 100));
-                    }
-                    throw new Error(__('Journal filters are unavailable.'));
-                }).catch(() => frappe.msgprint(__('Could not apply the Draft filter. Select Document Status → Draft in the journal list.')));
+                // ListView consumes route_options during its first refresh.
+                frappe.route_options = { docstatus: 0 };
+            } else if (routeOptions) {
+                frappe.route_options = routeOptions;
             }
+            frappe.set_route(...route);
         }
     });
 
