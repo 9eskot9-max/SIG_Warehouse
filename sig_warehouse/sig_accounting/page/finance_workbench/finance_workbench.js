@@ -244,8 +244,8 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         if (Array.isArray(route) && route.length) {
             const draftJournals = $(this).attr('data-draft-journal-filter') === '1';
             if (draftJournals) {
-                // ListView consumes route_options during its first refresh.
-                frappe.route_options = { docstatus: 0 };
+                // Qualify the built-in field: Frappe's route parser cannot resolve it through DocType metadata.
+                frappe.route_options = { 'Journal Entry.docstatus': 0 };
             } else if (routeOptions) {
                 frappe.route_options = routeOptions;
             }
