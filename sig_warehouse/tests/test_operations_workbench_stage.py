@@ -11,6 +11,7 @@ from types import ModuleType, SimpleNamespace
 
 def _workbench():
     frappe = ModuleType("frappe")
+    frappe.local = SimpleNamespace()
     frappe.whitelist = lambda **kwargs: lambda function: function
     frappe.DoesNotExistError = type("DoesNotExistError", (Exception,), {})
     frappe.db = SimpleNamespace(get_single_value=lambda *args: "{}")

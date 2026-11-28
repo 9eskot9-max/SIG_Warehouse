@@ -100,18 +100,29 @@ def _task_audience(family, owner_role, memberships, project_id=None):
 
 def _owner_names(family, owner_role, project_id=None):
     """Full Employee names of the configured team members who see this task."""
+    cache = getattr(frappe.local, "sig_ops_owner_names", None)
+    if cache is None:
+        cache = frappe.local.sig_ops_owner_names = {}
+    key = (family, owner_role, project_id)
+    if key in cache:
+        return cache[key]
+    memberships = getattr(frappe.local, "sig_ops_team_memberships", None)
+    if memberships is None:
+        memberships = frappe.local.sig_ops_team_memberships = _operations_team_memberships()
     wanted = ("pm", "co") if owner_role == "either" else (owner_role,)
-    ids = {str(row["employee"]) for row in _operations_team_memberships()
+    ids = {str(row["employee"]) for row in memberships
            if row["scope"] == family and row["role"] in wanted
            and _task_audience(family, row["role"], [row], project_id)}
     if not ids or not frappe.has_permission("Employee", "read"):
-        return []
+        cache[key] = []
+        return cache[key]
     try:
         people = frappe.get_list("Employee", filters={"name": ["in", sorted(ids)], "status": "Active"},
                                  fields=["employee_name"], limit_page_length=10000)
     except Exception:
         return []
-    return sorted({str(person.employee_name) for person in people if person.employee_name})
+    cache[key] = sorted({str(person.employee_name) for person in people if person.employee_name})
+    return cache[key]
 
 
 def _asbuilt_operational_status(cycle, lines):
