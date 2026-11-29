@@ -187,6 +187,12 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
 
     const purchasingDocuments = [
         {
+            title: __('Suppliers'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><svg x=\"6\" y=\"6\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"#f3e9d6\" stroke=\"#386c91\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 21h18M4 21V9l5 3V9l5 3V4h4l2 8v9M8 17h.01M12 17h.01M16 17h.01\"/></svg></svg>", variant: 'slate',
+            description: __('Find supplier records for purchasing and receiving.'),
+            doctype: 'Supplier',
+            route: ['List', 'Supplier', 'List']
+        },
+        {
             title: __('Supplier RFQs'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><svg x=\"3\" y=\"3\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"#f3e9d6\" stroke=\"#386c91\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#386c91\"><rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\" /><path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\" /></svg><circle cx=\"36\" cy=\"36\" r=\"9\" fill=\"#b98536\" stroke=\"#fff\" stroke-width=\"2\"/><svg x=\"30.5\" y=\"30.5\" width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#fff\"><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /><path d=\"M12 18h.01\" /></svg></svg>", variant: 'amber',
             description: __('Prepare an ERP quotation request and send its letter to selected suppliers by WhatsApp.'),
             doctype: 'Request for Quotation',
