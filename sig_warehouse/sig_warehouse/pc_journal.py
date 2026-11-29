@@ -396,6 +396,29 @@ def archived_receipt_media(transaction_id):
     return archived_media(doc, employee)
 
 
+@frappe.whitelist(methods=["POST"])
+def journal_receipt_media(journal_name):
+    """Read the linked PC receipt only after both journal and receipt authorization."""
+    journal = frappe.get_doc("Journal Entry", journal_name)
+    journal.check_permission("read")
+    receipt_name = journal.get("custom_pc_receipt")
+    if not receipt_name:
+        matches = frappe.get_all(TRANSACTION, filters={"journal_entry": journal.name}, pluck="name", limit_page_length=2)
+        if len(matches) != 1:
+            return {"status": "unavailable"}
+        receipt_name = matches[0]
+    receipt = frappe.get_doc(TRANSACTION, receipt_name)
+    if receipt.get("journal_entry") != journal.name:
+        return {"status": "unavailable"}
+    context = _context()
+    employee = _authorize(receipt, context)
+    if receipt.archive_status != "Archived":
+        return {"status": "unavailable"}
+    result = archived_media(receipt, employee)
+    result["status"] = "available"
+    return result
+
+
 def _locked_receipt(transaction_id):
     if not isinstance(transaction_id, str) or not transaction_id:
         frappe.throw("A receipt ID is required.")
