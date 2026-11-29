@@ -172,7 +172,7 @@
 .sig-pc-queue-meta span:last-child { text-align: end; white-space: nowrap; }
 .sig-pc-day { flex-wrap: wrap; }
 .sig-pc-day small { white-space: nowrap; }
-.sig-pc-vat { align-items: center; justify-content: space-between; }
+.sig-pc-vat { align-items: center; justify-content: space-between; box-sizing: border-box; min-height: calc(2 * 1.3em + 19px); }
 .sig-pc-vat-label { display: inline-flex; align-items: center; gap: 6px; }
 .sig-pc-vat-amount { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.3; }
 .sig-pc-field textarea[data-f="details"] { min-height: 42px; height: 42px; resize: vertical; }
