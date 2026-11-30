@@ -1094,6 +1094,41 @@ def _ensure_counterparty(doc, label, selected_counterparty=""):
     return cp
 
 
+def _matching_identifier_counterparty(doc, target):
+    """Reuse an unambiguous active hint only for the explicitly selected party."""
+    if doc.get("counterparty") or target.get("counterparty") or target.get("type") != "PARTY":
+        return ""
+    party_type, party = target.get("party_type"), str(target.get("party") or "").strip()
+    if party_type not in ("Customer", "Supplier") or not party:
+        return ""
+    signals = _data(doc.get("signals_json")) or {}
+    source = _data(doc.get("source_json")) or {}
+    if source and str(source.get("bank") or "SNB").upper() == "SNB":
+        signals.update(snb.parse(source, _settings().company_scopes))
+    owners = set()
+    for kind, value in signals.get("identifiers") or []:
+        fmt = signals.get("format") or ""
+        if kind == "NAME" and fmt in ("IPS_LOCAL", "LARGE_LOCAL", "INTERNAL_SNB"):
+            kind = "NAME_" + fmt
+        key = runtime.identity_key(kind, value)
+        if frappe.db.exists(IDENTIFIER, key):
+            ident = frappe.get_doc(IDENTIFIER, key)
+            # A revoked hint still belongs to its owner; do not silently reactivate
+            # or use it to select a party.
+            if ident.status != "ACTIVE":
+                frappe.throw(_("A bank hint is inactive; review it before routing this movement."))
+            owners.add(ident.counterparty)
+    if len(owners) > 1:
+        frappe.throw(_("Bank hints belong to different counterparties; review the conflict before routing."))
+    if not owners:
+        return ""
+    cp = frappe.get_doc(COUNTERPARTY, next(iter(owners)))
+    cp.check_permission("read")
+    if cp.status != "ACTIVE" or cp.get(party_type.lower()) != party:
+        frappe.throw(_("This bank hint belongs to a different or inactive counterparty; review the conflict before routing."))
+    return cp.name
+
+
 def _learn_identifiers(doc, cp):
     """Attach identifiers without silently moving an existing party's hint."""
     signals = _data(doc.signals_json) or {}
@@ -1359,7 +1394,8 @@ def route_movement(name, modified, target):
         doc.save()
         runtime.run("main", 0, 1, names=[doc.name])
         return {"movement": get_movement(name), "rerouted": 0}
-    cp = _ensure_counterparty(doc, label, target.get("counterparty"))
+    selected_counterparty = target.get("counterparty") or _matching_identifier_counterparty(doc, target)
+    cp = _ensure_counterparty(doc, label, selected_counterparty)
     if typed_label and cp.get("display_name") in ("", None, "Unnamed counterparty"):
         cp.display_name = typed_label
     employee = str(target.get("employee") or "").strip()

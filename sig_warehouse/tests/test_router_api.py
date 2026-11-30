@@ -743,6 +743,34 @@ def test_sadad_route_can_reuse_an_existing_active_counterparty(api):
     assert seen == ["read"]
 
 
+def test_identifier_reuse_requires_unique_active_owner_and_same_party(api):
+    movement = Doc(counterparty="", source_json="{}", signals_json=json.dumps({
+        "format": "IPS_LOCAL", "identifiers": [["NAME", "JASH CO"]]}))
+    cp = Doc(name="CP", status="ACTIVE", customer="JASH")
+    ident = Doc(counterparty="CP", status="ACTIVE")
+    permissions = []
+    cp.check_permission = lambda permission: permissions.append(permission)
+    api.frappe.db = types.SimpleNamespace(exists=lambda doctype, key: key == "NAME_IPS_LOCAL|JASH CO")
+    api.frappe.get_doc = lambda doctype, name: ident if doctype == api.IDENTIFIER else cp
+    target = {"type": "PARTY", "party_type": "Customer", "party": "JASH"}
+    assert api._matching_identifier_counterparty(movement, target) == "CP"
+    assert permissions == ["read"]
+    with pytest.raises(ValueError, match="different or inactive"):
+        api._matching_identifier_counterparty(movement, {**target, "party": "OTHER"})
+    ident.status = "REVOKED"
+    with pytest.raises(ValueError, match="inactive"):
+        api._matching_identifier_counterparty(movement, target)
+
+
+def test_identifier_reuse_rejects_multiple_owners(api):
+    movement = Doc(counterparty="", source_json="{}", signals_json=json.dumps({
+        "identifiers": [["IBAN", "one"], ["IBAN", "two"]]}))
+    api.frappe.db = types.SimpleNamespace(exists=lambda *args: True)
+    api.frappe.get_doc = lambda doctype, key: Doc(status="ACTIVE", counterparty=key)
+    with pytest.raises(ValueError, match="different counterparties"):
+        api._matching_identifier_counterparty(movement, {"type": "PARTY", "party_type": "Customer", "party": "JASH"})
+
+
 def test_new_counterparty_cannot_inherit_the_acting_users_employee(api):
     # A single Employee User Permission becomes the new-document default and used to land on payees created by that user.
     seen = {}
