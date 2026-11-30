@@ -743,6 +743,64 @@ def test_sadad_route_can_reuse_an_existing_active_counterparty(api):
     assert seen == ["read"]
 
 
+def test_identifier_reuse_requires_unique_active_owner_and_same_party(api):
+    movement = Doc(counterparty="", source_json="{}", signals_json=json.dumps({
+        "format": "IPS_LOCAL", "identifiers": [["NAME", "JASH CO"]]}))
+    cp = Doc(name="CP", status="ACTIVE", customer="JASH")
+    ident = Doc(counterparty="CP", status="ACTIVE")
+    permissions = []
+    cp.check_permission = lambda permission: permissions.append(permission)
+    api.frappe.db = types.SimpleNamespace(exists=lambda doctype, key: key == "NAME_IPS_LOCAL|JASH CO")
+    api.frappe.get_doc = lambda doctype, name: ident if doctype == api.IDENTIFIER else cp
+    target = {"type": "PARTY", "party_type": "Customer", "party": "JASH"}
+    assert api._matching_identifier_counterparty(movement, target) == "CP"
+    assert permissions == ["read"]
+    with pytest.raises(ValueError, match="different or inactive"):
+        api._matching_identifier_counterparty(movement, {**target, "party": "OTHER"})
+    ident.status = "REVOKED"
+    with pytest.raises(ValueError, match="inactive"):
+        api._matching_identifier_counterparty(movement, target)
+    with pytest.raises(ValueError, match="inactive"):
+        api._matching_identifier_counterparty(movement, {**target, "counterparty": "CP"})
+    ident.status = "SUGGESTED"
+    assert api._matching_identifier_counterparty(movement, {**target, "counterparty": "CP"}) == "CP"
+    ident.status = "ACTIVE"
+    with pytest.raises(ValueError, match="another counterparty"):
+        api._matching_identifier_counterparty(movement, {**target, "counterparty": "STALE"})
+
+
+def test_identifier_reuse_rejects_multiple_owners(api):
+    movement = Doc(counterparty="", source_json="{}", signals_json=json.dumps({
+        "identifiers": [["IBAN", "one"], ["IBAN", "two"]]}))
+    api.frappe.db = types.SimpleNamespace(exists=lambda *args: True)
+    api.frappe.get_doc = lambda doctype, key: Doc(status="ACTIVE", counterparty=key)
+    with pytest.raises(ValueError, match="different counterparties"):
+        api._matching_identifier_counterparty(movement, {"type": "PARTY", "party_type": "Customer", "party": "JASH"})
+
+
+@pytest.mark.parametrize("current, suggested, party_type, direction, target_type", [
+    ("", "CP", "Customer", "CREDIT", "PARTY"),
+    ("CP", "", "Supplier", "DEBIT", "PARTY"),
+    ("", "CP", "Customer", "CREDIT", "NEW_PARTY"),
+])
+def test_payment_route_cannot_replace_a_counterpartys_existing_party(api, monkeypatch, current, suggested,
+                                                                   party_type, direction, target_type):
+    movement = Doc(counterparty=current, signals_json="{}", kind="UNKNOWN", direction=direction,
+                   accounting_treatment="")
+    party_field = party_type.lower()
+    cp = Doc(name="CP", status="ACTIVE", **{party_field: "ORIGINAL"})
+    cp.save = lambda **kwargs: pytest.fail("must not write counterparty")
+    monkeypatch.setattr(api, "_lock", lambda *args: movement)
+    monkeypatch.setattr(api, "_new_party", lambda *args: pytest.fail("must not create party"))
+    api.frappe.db = types.SimpleNamespace(exists=lambda doctype, key: doctype == api.COUNTERPARTY and key == "CP")
+    api.frappe.get_doc = lambda doctype, key: cp
+    target = {"type": target_type, "treatment": "PAYMENT_ENTRY", "party_type": party_type,
+              "party": "OTHER", "counterparty": suggested}
+    with pytest.raises(ValueError, match="Correct the counterparty mapping"):
+        api.route_movement("MOVEMENT", "v1", target)
+    assert cp.get(party_field) == "ORIGINAL"
+
+
 def test_new_counterparty_cannot_inherit_the_acting_users_employee(api):
     # A single Employee User Permission becomes the new-document default and used to land on payees created by that user.
     seen = {}
@@ -930,7 +988,7 @@ def test_receipt_route_records_valid_invoice_and_clamps_allocation(api, monkeypa
     movement = Doc(name="R1", modified="t", kind=api.CUSTOMER_RECEIPT, signals_json="{}", direction="CREDIT",
                    counterparty="", erp_document="", erp_doctype="", link_method="", accounting_treatment="", amount=500)
     movement.append = lambda *a, **k: None
-    cp = Doc(name="CP", customer="", supplier="", display_name="Customer name")
+    cp = Doc(name="CP", status="ACTIVE", customer="", supplier="", display_name="Customer name")
     cp.save = lambda **kwargs: None
     invoice = Doc(docstatus=1, company=api.runtime.documents.COMPANY, currency="SAR", customer="CUST", outstanding_amount=300)
     api.frappe.get_doc = lambda doctype, name=None: movement if doctype == api.DOCTYPE else invoice

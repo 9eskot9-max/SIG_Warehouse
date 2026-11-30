@@ -1094,21 +1094,60 @@ def _ensure_counterparty(doc, label, selected_counterparty=""):
     return cp
 
 
-def _learn_identifiers(doc, cp):
-    """Attach identifiers without silently moving an existing party's hint."""
-    signals = _data(doc.signals_json) or {}
+def _routing_signals(doc):
+    signals = _data(doc.get("signals_json")) or {}
     source = _data(doc.get("source_json")) or {}
     if source and str(source.get("bank") or "SNB").upper() == "SNB":
-        # Reparse the immutable evidence so older review rows learn newly
-        # supported formats when the user confirms a party.
-        parsed = snb.parse(source, _settings().company_scopes)
-        signals.update(parsed)
-        doc.signals_json = _json(signals)
+        signals.update(snb.parse(source, _settings().company_scopes))
+    return signals
+
+
+def _identifier_keys(signals):
+    fmt = signals.get("format") or ""
     for kind, value in signals.get("identifiers") or []:
-        fmt = signals.get("format") or ""
         if kind == "NAME" and fmt in ("IPS_LOCAL", "LARGE_LOCAL", "INTERNAL_SNB"):
             kind = "NAME_" + fmt
-        key = runtime.identity_key(kind, value)
+        yield kind, value, runtime.identity_key(kind, value)
+
+
+def _matching_identifier_counterparty(doc, target):
+    """Validate existing hint ownership before choosing or creating a counterparty."""
+    selected = str(target.get("counterparty") or "").strip()
+    if target.get("type") not in ("PARTY", "NEW_PARTY"):
+        return selected
+    current = doc.get("counterparty") or selected
+    owners = set()
+    for _kind, _value, key in _identifier_keys(_routing_signals(doc)):
+        if frappe.db.exists(IDENTIFIER, key):
+            ident = frappe.get_doc(IDENTIFIER, key)
+            # An explicitly selected or linked owner can still confirm its suggested hint.
+            if ident.status != "ACTIVE" and not (ident.status == "SUGGESTED" and ident.counterparty == current):
+                frappe.throw(_("A bank hint is inactive; review it before routing this movement."))
+            owners.add(ident.counterparty)
+    if len(owners) > 1:
+        frappe.throw(_("Bank hints belong to different counterparties; review the conflict before routing."))
+    if not owners:
+        return selected
+    owner = next(iter(owners))
+    if current:
+        if owner != current:
+            frappe.throw(_("This bank hint is already linked to another counterparty; review the conflict before changing it."))
+        return selected
+    party_type, party = target.get("party_type"), str(target.get("party") or "").strip()
+    if target.get("type") != "PARTY" or party_type not in ("Customer", "Supplier") or not party:
+        frappe.throw(_("This bank hint already has a counterparty. Choose its existing party or review the mapping."))
+    cp = frappe.get_doc(COUNTERPARTY, owner)
+    cp.check_permission("read")
+    if cp.status != "ACTIVE" or cp.get(party_type.lower()) != party:
+        frappe.throw(_("This bank hint belongs to a different or inactive counterparty; review the conflict before routing."))
+    return cp.name
+
+
+def _learn_identifiers(doc, cp):
+    """Attach identifiers without silently moving an existing party's hint."""
+    signals = _routing_signals(doc)
+    doc.signals_json = _json(signals)
+    for kind, value, key in _identifier_keys(signals):
         existing = frappe.db.exists(IDENTIFIER, key)
         if existing:
             ident = frappe.get_doc(IDENTIFIER, key)
@@ -1359,7 +1398,8 @@ def route_movement(name, modified, target):
         doc.save()
         runtime.run("main", 0, 1, names=[doc.name])
         return {"movement": get_movement(name), "rerouted": 0}
-    cp = _ensure_counterparty(doc, label, target.get("counterparty"))
+    selected_counterparty = _matching_identifier_counterparty(doc, target)
+    cp = _ensure_counterparty(doc, label, selected_counterparty)
     if typed_label and cp.get("display_name") in ("", None, "Unnamed counterparty"):
         cp.display_name = typed_label
     employee = str(target.get("employee") or "").strip()
@@ -1375,6 +1415,14 @@ def route_movement(name, modified, target):
         allowed_types = ("Customer",) if doc.direction == "CREDIT" else ("Supplier", "Customer")
         if party_type not in allowed_types:
             frappe.throw(_("Incoming receipts take a Customer; outgoing payments take a Supplier or a Customer."))
+        if doc.get("counterparty") == cp.name:
+            cp.check_permission("read")
+            if cp.status != "ACTIVE":
+                frappe.throw(_("Choose an active bank counterparty."))
+        party_field = party_type.lower()
+        linked_party = cp.get(party_field)
+        if linked_party and (kind_type == "NEW_PARTY" or linked_party != str(target.get("party") or "")):
+            frappe.throw(_("This bank counterparty already has a different ERP party of this type. Correct the counterparty mapping before routing this movement."))
         party = _new_party(party_type, target.get("name"), target.get("vat"), target.get("country")) if kind_type == "NEW_PARTY" else str(target.get("party") or "")
         _check_link(party_type, party)
         if frappe.db.get_value(party_type, party, "disabled"):
@@ -1399,7 +1447,7 @@ def route_movement(name, modified, target):
         else:
             doc.payment_reference_doctype = doc.payment_reference = ""
             doc.payment_reference_amount = 0
-        cp.set("customer" if party_type == "Customer" else "supplier", party)
+        cp.set(party_field, party)
         if not cp.get("display_name") or cp.get("display_name") == "Unnamed counterparty":
             cp.display_name = frappe.db.get_value(party_type, party, PARTY_LABEL[party_type]) or party
         doc.accounting_account = ""
