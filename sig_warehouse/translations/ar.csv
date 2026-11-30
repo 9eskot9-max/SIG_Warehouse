@@ -909,3 +909,9 @@ HR requests could not be loaded.,تعذر تحميل طلبات الموارد �
 HR requests are unavailable for your role.,طلبات الموارد البشرية غير متاحة لدورك.
 Employee information could not be loaded.,تعذر تحميل بيانات الموظف.
 Some check-ins have no IN or OUT type. Open My check-ins to review them.,بعض التسجيلات لا تحدد الدخول أو الخروج. افتح تسجيلات حضوري لمراجعتها.
+A bank hint is inactive; review it before routing this movement.,أحد معرّفات البنك غير نشط. راجعه قبل توجيه هذه الحركة.
+Bank hints belong to different counterparties; review the conflict before routing.,معرّفات البنك مرتبطة بأطراف مقابلة مختلفة. راجع التعارض قبل التوجيه.
+This bank hint already has a counterparty. Choose its existing party or review the mapping.,معرّف البنك مرتبط بالفعل بطرف مقابل. اختر الطرف المسجّل أو راجع الربط.
+This bank hint belongs to a different or inactive counterparty; review the conflict before routing.,معرّف البنك مرتبط بطرف مقابل مختلف أو غير نشط. راجع التعارض قبل التوجيه.
+This bank counterparty already has a different ERP party of this type. Correct the counterparty mapping before routing this movement.,هذا الطرف المقابل مرتبط بالفعل بطرف آخر من النوع نفسه في النظام. صحّح الربط قبل توجيه الحركة.
+Choose an unlinked outgoing movement for this Employee purpose.,اختر حركة صادرة غير مرتبطة لهذا الغرض الخاص بالموظف.
