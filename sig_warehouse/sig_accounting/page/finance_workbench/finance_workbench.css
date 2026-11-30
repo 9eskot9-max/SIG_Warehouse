@@ -59,6 +59,7 @@
 .sig-finance-header h1 { margin: 6px 0 5px; color: #FFFFFF; font-size: 26px; font-weight: 650; }
 .sig-finance-header p, .sig-finance-section-heading p { margin: 0; font-size: 13px; }
 .sig-finance-header p { color: #C9DCEC; }
+.sig-finance-party-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .sig-finance-section-heading p { color: var(--text-muted); }
 .sig-finance-header-mark { display: grid; flex: 0 0 62px; width: 62px; height: 62px; place-items: center; border-radius: 12px; background: rgba(255, 255, 255, .09); color: #7FD4F2; font-size: 26px; }
 
