@@ -1,26 +1,23 @@
 /* Display receipt evidence using the same access checks as PC review. */
 frappe.ui.form.on('Journal Entry', {
     refresh(frm) {
-        const section = frm.fields_dict['2_add_edit_gl_entries']?.$wrapper;
-        if (!section?.length) return;
         if (frm._pc_receipt_url) URL.revokeObjectURL(frm._pc_receipt_url);
         frm._pc_receipt_url = null;
         frm._pc_receipt_panel?.remove();
         if (frm.is_new()) return;
+        if (!frm.doc.custom_pc_receipt && !frm.doc.custom_pc_clearance_source && !frm.doc.custom_pc_clearance) return;
+        const accounts = frm.fields_dict.accounts?.$wrapper;
+        if (!accounts?.length) return;
 
-        const panel = $('<div class="form-section" style="margin: 0 0 16px; padding: 14px 15px; border: 1px solid var(--border-color); border-radius: 8px;"></div>');
+        const panel = $('<div class="sig-pc-journal-receipt" style="margin: 0 0 16px; padding: 14px 15px; border: 1px solid var(--border-color); border-radius: 8px;"></div>');
         const button = $('<button type="button" class="btn btn-default btn-sm"></button>').text(__('View receipt'));
         const title = $('<strong style="margin-right: 12px;"></strong>').text(__('Petty Cash Receipt'));
         const body = $('<div style="margin-top: 12px;"></div>').hide();
         panel.append(title, button, body);
-        section.before(panel);
+        accounts.before(panel);
         frm._pc_receipt_panel = panel;
-        if (!frm.doc.custom_pc_receipt && !frm.doc.custom_pc_clearance_source && !frm.doc.custom_pc_clearance) {
-            panel.hide();
-            return;
-        }
 
-        button.on('click', async () => {
+        const showReceipt = async () => {
             if (frm._pc_receipt_url) {
                 body.toggle();
                 button.text(body.is(':visible') ? __('Hide receipt') : __('View receipt'));
@@ -70,6 +67,8 @@ frappe.ui.form.on('Journal Entry', {
             } finally {
                 button.prop('disabled', false);
             }
-        });
+        };
+        button.on('click', showReceipt);
+        if (frm.doc.custom_pc_receipt) void showReceipt();
     },
 });
