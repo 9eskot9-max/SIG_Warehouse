@@ -261,6 +261,7 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
 
     function render() {
         const availablePrimary = primary.filter(allowed);
+        const supplierShortcut = purchasingDocuments.find((item) => item.doctype === 'Supplier');
         root.html(`<header class="sig-wh-header">
                 <div><div class="sig-wh-eyebrow">${__('SIG Warehouse')}</div>
                     <h1>${__('Warehouse workbench')}</h1>
@@ -269,6 +270,10 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
                 <div class="sig-wh-header-actions"><button type="button" class="btn btn-default sig-wh-native-workspace">${__('Original Warehouse Workspace')}</button>
                     <span class="sig-wh-header-mark" aria-hidden="true"><i class="fa fa-cubes"></i></span></div>
             </header>
+            ${allowed(supplierShortcut) ? `<nav class="sig-wh-party-nav" aria-label="${frappe.utils.escape_html(__('Party records'))}">
+                <button type="button" class="btn btn-default"
+                    data-route="${frappe.utils.escape_html(JSON.stringify(supplierShortcut.route))}">${frappe.utils.escape_html(supplierShortcut.title)}</button>
+            </nav>` : ''}
             ${availablePrimary.length ? `<section class="sig-wh-section" aria-labelledby="sig-wh-primary-title">
                 <div class="sig-wh-section-heading"><div><h2 id="sig-wh-primary-title">${__('Start work')}</h2>
                     <p>${__('Choose the task you need to complete.')}</p></div></div>
@@ -281,7 +286,7 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
             ${section(__('Controls and handoffs'), __('Less-frequent setup and controlled stock corrections.'), controls)}
             <p class="sig-wh-footnote">${__('Tiles open existing ERPNext records and reports. Your current role permissions control visibility and actions; item creation follows the approved master-data controls, and this page does not create a second stock ledger.')}</p>`);
 
-        root.find('.sig-wh-card').on('click', function () {
+        root.find('button[data-route]').on('click', function () {
             let route;
             try { route = JSON.parse($(this).attr('data-route')); }
             catch (e) { return; }

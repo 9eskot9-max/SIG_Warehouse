@@ -220,12 +220,21 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         </section>`;
     }
 
+    const partyShortcuts = [
+        {label: __('Suppliers'), item: payables.find((item) => item.doctype === 'Supplier')},
+        {label: __('Clients'), item: collections.find((item) => item.doctype === 'Customer')}
+    ].filter(({item}) => canOpen(item));
+
     root.html(`<header class="sig-finance-header">
             <div><div class="sig-finance-eyebrow">${__('Accounts')}</div>
                 <h1>${__('Finance workbench')}</h1>
                 <p>${__('Daily finance work, backed by ERPNext records and accounting controls.')}</p>
             </div><span class="sig-finance-header-mark" aria-hidden="true"><i class="fa fa-line-chart"></i></span>
         </header>
+        ${partyShortcuts.length ? `<nav class="sig-finance-party-nav" aria-label="${frappe.utils.escape_html(__('Party records'))}">
+            ${partyShortcuts.map(({label, item}) => `<button type="button" class="btn btn-default"
+                data-route="${frappe.utils.escape_html(JSON.stringify(item.route))}">${frappe.utils.escape_html(label)}</button>`).join('')}
+        </nav>` : ''}
         ${section(__('Daily finance work'), __('Open the source documents used for customer, supplier, payment, and journal work.'), daily, false)}
         ${section(__('Financial control'), __('Core statements and ledger traceability. Each report keeps its own filters.'), control)}
         ${section(__('Sales and collections'), __('Customer billing and receivable review, including the Tawal customer lane.'), collections)}
@@ -263,7 +272,7 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         throw new Error('Journal Entry list did not finish loading');
     };
 
-    root.find('.sig-finance-card').on('click', function () {
+    root.find('button[data-route]').on('click', function () {
         let route;
         let routeOptions;
         try { route = JSON.parse($(this).attr('data-route')); }
