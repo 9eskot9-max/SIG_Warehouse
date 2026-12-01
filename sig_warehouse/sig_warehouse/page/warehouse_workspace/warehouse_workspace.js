@@ -7,10 +7,6 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
         single_column: true
     });
     $(wrapper).find('.page-head').hide();
-    const openOriginalWorkspace = () => {
-        window.sessionStorage.setItem('sig_warehouse_allow_native_workspace_once', '1');
-        frappe.set_route('Workspaces', 'SIG Warehouse');
-    };
     const language = String(frappe.boot?.lang || 'en').toLowerCase();
     const root = $('<main class="sig-wh-home"></main>')
         .attr('dir', language.startsWith('ar') ? 'rtl' : 'ltr')
@@ -266,7 +262,7 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
                     <h1>${__('Warehouse workbench')}</h1>
                     <p>${__('Daily warehouse work, with stock records and controls kept in their existing ERPNext flows.')}</p>
                 </div>
-                <div class="sig-wh-header-actions"><button type="button" class="btn btn-default sig-wh-native-workspace">${__('Original Warehouse Workspace')}</button>
+                <div class="sig-wh-header-actions">
                     <span class="sig-wh-header-mark" aria-hidden="true"><i class="fa fa-cubes"></i></span></div>
             </header>
             <section class="sig-wh-section sig-wh-waiting"><div class="sig-wh-section-heading"><div><h2>${__('Waiting for the warehouse')}</h2></div></div>
@@ -289,7 +285,6 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
             catch (e) { return; }
             if (Array.isArray(route) && route.length) frappe.set_route(...route);
         });
-        root.find('.sig-wh-native-workspace').on('click', openOriginalWorkspace);
         // One read-only call returns every count, each already limited to what this user may read.
         frappe.call({method: 'sig_warehouse.sig_warehouse.warehouse_workspace.waiting_counts', error: () => root.find('.sig-wh-counts').text(__('Counts are unavailable right now.'))}).then((r) => {
             const counts = (r.message || []).filter((c) => c.count);

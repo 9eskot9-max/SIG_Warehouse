@@ -11,11 +11,6 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
     const dashboard = $('<div class="sig-hub-dashboard"><div class="sig-hub-main"></div><div class="sig-hub-side"></div></div>').appendTo(root);
     const main = dashboard.find('.sig-hub-main');
     const side = dashboard.find('.sig-hub-side');
-    $('<button type="button" class="sig-hub-native"></button>').text(__('Original Employee Workspace')).appendTo(hero)
-        .on('click', () => {
-            window.sessionStorage.setItem('sig_my_work_allow_native_workspace_once', '1');
-            frappe.set_route('Workspaces', 'SIG - My Work');
-        });
     const tasksSection = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-tasks" aria-live="polite"></div></section>').appendTo(main);
     tasksSection.find('h2').text(__('My work'));
     if (frappe.model.can_create('ToDo')) {

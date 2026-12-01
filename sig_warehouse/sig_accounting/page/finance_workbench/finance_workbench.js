@@ -49,7 +49,9 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
     ];
 
     const tawalAndOperations = [
-        {variant: 'navy', title: __('Bank movement router'), iconSvg: '<svg viewBox="0 0 48 48" fill="none"><svg x="3" y="3" width="36" height="36" viewBox="0 0 24 24" fill="#e3ecf6" stroke="#386c91" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" color="#386c91"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg><circle cx="36" cy="36" r="9" fill="#386c91" stroke="#fff" stroke-width="2"/><svg x="30.5" y="30.5" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" color="#fff"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg></svg>', description: __('Review SNB and Alinma bank evidence and save accountant routing decisions.'), roleAny: ['System Manager', 'Accounts User', 'Accounts Manager'], doctype: 'SNB Movement Review', route: ['snb-movement-router']},
+        {variant: 'warn', title: __('Bank movement router'), iconSvg: '<svg viewBox="0 0 48 48" fill="none"><svg x="3" y="3" width="36" height="36" viewBox="0 0 24 24" fill="#e3ecf6" stroke="#386c91" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" color="#386c91"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg><circle cx="36" cy="36" r="9" fill="#386c91" stroke="#fff" stroke-width="2"/><svg x="30.5" y="30.5" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" color="#fff"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg></svg>', description: __('Review SNB and Alinma bank evidence and save accountant routing decisions.'), roleAny: ['System Manager', 'Accounts User', 'Accounts Manager'], doctype: 'SNB Movement Review', route: ['snb-movement-router'],
+            // Same numbers as the router page's own tabs, so the two never disagree.
+            metric: {key: 'router-pending', router: true}},
         {
             variant: 'navy',
             title: __('Tawal customer invoices'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><rect x=\"3\" y=\"3\" width=\"34\" height=\"34\" rx=\"8\" fill=\"#2b5a82\"/><text x=\"20\" y=\"20.5\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"Segoe UI,Arial,sans-serif\" font-weight=\"700\" font-size=\"24\" fill=\"#fff\">T</text><circle cx=\"36\" cy=\"36\" r=\"9\" fill=\"#386c91\" stroke=\"#fff\" stroke-width=\"2\"/><svg x=\"30.5\" y=\"30.5\" width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#fff\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /><path d=\"M10 13h4M10 17h4\" /></svg></svg>",
@@ -168,8 +170,6 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
     ];
 
     const specialist = [
-        {variant: 'warn', title: __('Petty cash'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><svg x=\"6\" y=\"6\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"#e1efe7\" stroke=\"#386c91\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#386c91\"><rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\" /><circle cx=\"12\" cy=\"12\" r=\"2\" /><path d=\"M6 12h.01M18 12h.01\" /></svg></svg>", description: __('Review receipts, create draft clearance journals, and follow Finance submission.'), roleAny: ['System Manager', 'Accounts User', 'Accounts Manager'], doctype: 'SIG PC Transaction', route: ['pc-invoice-review'],
-            metric: {key: 'pc-pending-review', pendingReceipts: true}},
         {variant: 'navy', title: __('ZATCA Integrations'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><svg x=\"6\" y=\"6\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#386c91\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#386c91\"><rect width=\"5\" height=\"5\" x=\"3\" y=\"3\" rx=\"1\" /><rect width=\"5\" height=\"5\" x=\"16\" y=\"3\" rx=\"1\" /><rect width=\"5\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" /><path d=\"M21 16h-3a2 2 0 0 0-2 2v3\" /><path d=\"M21 21v.01\" /><path d=\"M12 7v3a2 2 0 0 1-2 2H7\" /><path d=\"M3 12h.01\" /><path d=\"M12 3h.01\" /><path d=\"M12 16v.01\" /><path d=\"M16 12h1\" /><path d=\"M21 12v.01\" /><path d=\"M12 21v-1\" /></svg></svg>", description: __('Review tax-compliance evidence linked to the source invoice.'), roleAny: ['System Manager', 'Accounts User', 'Accounts Manager'], route: ['Workspaces', 'ZATCA Integrations']}
     ];
 
@@ -198,7 +198,7 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
             ? `<span class="sig-finance-icon" aria-hidden="true">${item.iconSvg}</span>`
             : '';
         const detail = item.description
-            ? `<span class="sig-finance-detail">${frappe.utils.escape_html(item.description)}</span>`
+            ? `<span class="sig-finance-detail" ${item.metric ? `data-detail-key="${frappe.utils.escape_html(item.metric.key)}"` : ''}>${frappe.utils.escape_html(item.description)}</span>`
             : '';
         return `<button type="button" class="sig-finance-card sig-finance-card--${item.variant || 'slate'} ${compact ? 'sig-finance-card-compact' : ''}"
                     data-route="${frappe.utils.escape_html(JSON.stringify(item.route))}"
@@ -291,13 +291,21 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         }
     });
 
-    // Cards with a live count: the Tawal/SNB positions and the petty cash review queue.
+    // Cards with a live count: the Tawal/SNB positions and the bank movement router queue.
+    const formatNumber = (value) => new Intl.NumberFormat(language.replace('_', '-'), {maximumFractionDigits: 0}).format(value);
     [...tawalAndOperations, ...specialist].forEach((item) => {
         if (!item.metric || !canOpen(item)) return;
-        const request = item.metric.pendingReceipts ? frappe.call({
-            method: 'sig_warehouse.sig_warehouse.pc_journal.pending_receipts',
-            type: 'POST'
-        }).then((response) => Array.isArray(response.message) ? response.message.length : null) : frappe.call({
+        const request = item.metric.router ? frappe.call({
+            method: 'sig_warehouse.sig_accounting.snb_movement_router.list_inbox',
+            args: {tab: 'needs', bank: 'ALL', kind_group: 'ALL', start: 0, limit: 1}
+        }).then((response) => {
+            const counts = (response.message || {}).counts || {};
+            if (counts.confirm || counts.drafts) {
+                root.find(`[data-detail-key="${item.metric.key}"]`).text(
+                    __('Pending decisions · {0} to confirm · {1} drafts to review', [formatNumber(counts.confirm || 0), formatNumber(counts.drafts || 0)]));
+            }
+            return counts.needs;
+        }) : frappe.call({
             method: 'frappe.desk.doctype.number_card.number_card.get_result',
             args: {
                 doc: JSON.stringify({
@@ -310,9 +318,7 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         }).then((response) => response.message);
         request.then((result) => {
             const value = result == null ? NaN : Number(result);
-            const formatted = Number.isFinite(value)
-                ? new Intl.NumberFormat(language.replace('_', '-'), {maximumFractionDigits: 0}).format(value)
-                : '—';
+            const formatted = Number.isFinite(value) ? formatNumber(value) : '—';
             root.find(`[data-metric-key="${item.metric.key}"]`).text(formatted);
         }).catch(() => {
             root.find(`[data-metric-key="${item.metric.key}"]`).text('—');

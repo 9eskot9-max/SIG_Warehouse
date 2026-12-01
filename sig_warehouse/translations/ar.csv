@@ -980,3 +980,117 @@ Draft Purchase Receipts with item rates to complete.,إيصالات استلام
 Stock Entries saved but not submitted.,قيود مخزون محفوظة ولم تُعتمد.
 Warehouse intakes not yet processed.,استلامات مستودع لم تُعالج بعد.
 Any availability,أي توفر
+Bank movement router,موجه الحركات البنكية
+Review SNB and Alinma bank evidence and save accountant routing decisions.,راجع مستندات بنك SNB وبنك الإنماء واحفظ قرارات التوجيه المحاسبي.
+Pending decisions · {0} to confirm · {1} drafts to review,قرارات معلقة · بانتظار التأكيد: {0} · مسودات للمراجعة: {1}
+Could not apply the Draft filter. Select Document Status = Draft in Journal Entry.,تعذر تطبيق مرشح المسودة. اختر حالة المستند = مسودة في قيد اليومية.
+Customer addresses,عناوين العملاء
+Customers,العملاء
+Find customer records and their linked transactions.,ابحث عن سجلات العملاء ومعاملاتهم المرتبطة.
+"Find or add a customer address. Open it from the customer, or add the customer in Links.",ابحث عن عنوان عميل أو أضفه. افتحه من العميل، أو أضف العميل من الروابط.
+Find supplier records and their linked transactions.,ابحث عن سجلات الموردين ومعاملاتهم المرتبطة.
+Open ERPNext purchase orders for finance and purchasing review.,افتح أوامر الشراء في ERPNext لمراجعة المالية والمشتريات.
+Open purchase orders and quotations.,افتح أوامر الشراء وعروض الأسعار.
+Purchase Orders,أوامر الشراء
+Purchasing documents,مستندات المشتريات
+Quotations,عروض الأسعار
+Review quotation records in ERPNext.,راجع سجلات عروض الأسعار في ERPNext.
+Submitted supplier invoices with an outstanding balance.,فواتير موردين معتمدة وعليها رصيد مستحق.
+Suppliers,الموردين
+AI item prompt and key,موجّه الذكاء الاصطناعي للأصناف ومفتاحه
+As-Built,كما نُفّذ
+Card board view of the same dispatch queue.,عرض بطاقات لنفس قائمة الصرف.
+Choose the task you need to complete.,اختر المهمة التي تريد إنجازها.
+"Compare requested, issued, and remaining quantities per request line.",قارن الكميات المطلوبة والمصروفة والمتبقية لكل بند في الطلب.
+Complete receipt prices,استكمال أسعار الاستلام
+Controls and handoffs,الضوابط والتسليمات
+"Create and track native Item, Purchase Order, and Purchase Receipt drafts.",أنشئ وتابع مسودات الأصناف وأوامر الشراء وإيصالات الاستلام في النظام.
+Custody by custodian,العهدة حسب المسؤول عنها
+"Daily warehouse work, with stock records and controls kept in their existing ERPNext flows.",عمل المستودع اليومي، مع بقاء سجلات المخزون وضوابطه في مساراتها الحالية في ERPNext.
+Dispatch Kanban board,لوحة صرف المواد
+Dispatch materials,صرف المواد
+Dispatch operations,عمليات الصرف
+Edit the item extraction prompt and maintain the encrypted OpenAI key.,عدّل موجّه استخراج الأصناف وأدر مفتاح OpenAI المشفّر.
+Find draft Purchase Receipts with missing item rates and complete them in the native ERP form.,ابحث عن مسودات إيصالات الاستلام الناقصة الأسعار وأكملها في نموذج النظام.
+Find supplier records for purchasing and receiving.,ابحث عن سجلات الموردين للمشتريات والاستلام.
+"Find the approved ERP item code, name, and stock unit.",ابحث عن رمز الصنف المعتمد واسمه ووحدة المخزون.
+Inspect current item and warehouse balances.,اطّلع على أرصدة الأصناف والمستودعات الحالية.
+"Item and warehouse references, followed by current position.",مراجع الأصناف والمستودعات، يليها الوضع الحالي.
+Item catalog,كتالوج الأصناف
+Item groups,مجموعات الأصناف
+Less-frequent setup and controlled stock corrections.,إعدادات أقل استخدامًا وتصحيحات مخزون مضبوطة.
+Look up warehouse locations and their hierarchy.,استعرض مواقع المستودعات وتسلسلها.
+MIR fulfilment,استيفاء طلبات المواد
+Material ledger by project,سجل المواد حسب المشروع
+Movement history,سجل الحركة
+Open queues,قوائم مفتوحة
+"Open the returns queue; declare return, custody, or consumption from the source stock entry.",افتح قائمة المرتجعات؛ صرّح بالإرجاع أو العهدة أو الاستهلاك من قيد المخزون الأصلي.
+Prepare an ERP quotation request and send its letter to selected suppliers by WhatsApp.,أعدّ طلب عرض سعر في النظام وأرسل خطابه إلى الموردين المختارين عبر واتساب.
+Purchase receipts,إيصالات الاستلام
+Purchasing & receiving,المشتريات والاستلام
+"Purchasing owns the order; use it as receipt context, not a warehouse approval.",المشتريات مسؤولة عن الأمر؛ استخدمه كمرجع للاستلام وليس كموافقة من المستودع.
+Receive materials,استلام المواد
+Reference ERPNext stock and purchase units.,مرجع وحدات المخزون والشراء في ERPNext.
+Reference the approved catalog grouping.,مرجع تصنيف الكتالوج المعتمد.
+Returns and custody,المرتجعات والعهدة
+Review and record goods received against purchase orders.,راجع وسجّل البضائع المستلمة مقابل أوامر الشراء.
+"Review issued, returned, and custody quantities by project/site.",راجع الكميات المصروفة والمرتجعة وكميات العهدة حسب المشروع والموقع.
+Review issued-minus-returned quantities by project and item.,راجع الكميات المصروفة مطروحًا منها المرتجعة حسب المشروع والصنف.
+Review material requests and issue approved items from the dispatch queue.,راجع طلبات المواد واصرف الأصناف المعتمدة من قائمة الصرف.
+Review posted goods receipts and their purchase-order links.,راجع إيصالات الاستلام المرحّلة وارتباطها بأوامر الشراء.
+Review purchase orders and quotations; purchasing owns commercial decisions.,راجع أوامر الشراء وعروض الأسعار؛ المشتريات مسؤولة عن القرارات التجارية.
+Review stock currently recorded in hand.,راجع المخزون المسجّل حاليًا في عهدة الأفراد.
+Review stock movements or start a transfer through the existing Stock Entry controls.,راجع حركات المخزون أو ابدأ تحويلًا عبر ضوابط قيد المخزون الحالية.
+Review the purchasing quotation reference; purchasing owns the commercial decision.,راجع مرجع عرض سعر المشتريات؛ المشتريات مسؤولة عن القرار التجاري.
+Review the valuation view by warehouse.,راجع عرض التقييم حسب المستودع.
+SIG Warehouse,مستودع SIG
+SIG stock balance,رصيد مخزون SIG
+Search posted transfers and issues; goods receipts remain in Purchase Receipts.,ابحث في التحويلات والصرف المرحّل؛ وتبقى إيصالات الاستلام في إيصالات الشراء.
+Start work,ابدأ العمل
+Stock and locations,المخزون والمواقع
+Stock entries,قيود المخزون
+Stock entries and transfers,قيود المخزون والتحويلات
+Stock ledger,سجل المخزون
+Stock value by warehouse,قيمة المخزون حسب المستودع
+Supplier RFQs,طلبات عروض أسعار الموردين
+"Tiles open existing ERPNext records and reports. Your current role permissions control visibility and actions; item creation follows the approved master-data controls, and this page does not create a second stock ledger.",تفتح البطاقات سجلات وتقارير ERPNext الحالية. صلاحيات دورك الحالي تتحكم في ما يظهر لك وما يمكنك فعله؛ وإنشاء الأصناف يتبع ضوابط البيانات الأساسية المعتمدة، ولا تنشئ هذه الصفحة دفتر مخزون ثانيًا.
+Trace posted stock movements and their accounting impact.,تتبّع حركات المخزون المرحّلة وأثرها المحاسبي.
+Trace recorded dispatch operations.,تتبّع عمليات الصرف المسجّلة.
+Units of measure,وحدات القياس
+Use for an approved physical-count correction; this is not a routine adjustment shortcut.,يُستخدم لتصحيح جرد فعلي معتمد؛ وليس اختصارًا للتسويات الاعتيادية.
+Use these views for traceability and project follow-up.,استخدم هذه العروض للتتبع ومتابعة المشاريع.
+Warehouse workbench,مساحة عمل المستودع
+Warehouses,المستودعات
+Work waiting for review or follow-up.,أعمال بانتظار المراجعة أو المتابعة.
+Add an update for this site…,أضف تحديثًا لهذا الموقع…
+{0} rows · {1} sites,الصفوف: {0} · المواقع: {1}
+BOQ,جدول الكميات,SIG pages
+Blocked,معطّل,SIG pages
+Category,الفئة,SIG pages
+Date,التاريخ,SIG pages
+Due,الاستحقاق,SIG pages
+History,السجل,SIG pages
+MIR,طلب مواد,SIG pages
+Map,مسح,SIG pages
+Mapping,المسح,SIG pages
+Overdue,متأخر,SIG pages
+Photo,صور,SIG pages
+Photos,الصور,SIG pages
+Plan,الخطة,SIG pages
+Position,المرحلة,SIG pages
+Project,المشروع,SIG pages
+Receipt,الإيصال,SIG pages
+Review,مراجعة,SIG pages
+Same,متطابق,SIG pages
+Sender,المرسل,SIG pages
+TCN,TCN,SIG pages
+Tags,ملصقات,SIG pages
+ToDo,مهمة,SIG pages
+Update,تحديث,SIG pages
+Updates,التحديثات,SIG pages
+View,العرض,SIG pages
+Visit,زيارة,SIG pages
+Warranty,الضمان,SIG pages
+blockers,عوائق,SIG pages
+review,مراجعة,SIG pages
+updates,تحديثات,SIG pages
