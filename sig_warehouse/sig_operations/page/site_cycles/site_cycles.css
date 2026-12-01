@@ -75,3 +75,20 @@ body:has(.sig-planner-topbar) .body-sidebar-container,body:has(.sig-ops-header) 
 .sig-cycles-detail-body .sig-cycles-timing-list+h3{margin-top:14px}
 @media(max-width:1000px){.sig-cycles-toolbar{flex-wrap:wrap}.sig-cycles-toolbar label{flex:1}.sig-cycles-toolbar .sig-cycles-search{min-width:220px}}
 @media(max-width:700px){.sig-cycles-summary{grid-template-columns:1fr}.sig-cycles-stage-kpis{grid-template-columns:1fr}.sig-cycles-pending-total{flex-wrap:wrap}.sig-cycles-pending-total small{margin-inline-start:0}}
+
+/* Evidence view, work filters and update box merged in from Project Progress, 2 Dec 2026. */
+.sig-cycles-flags{display:inline-flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto;margin-inline-end:8px}
+.sig-cycles-flag{border:1px solid var(--border-color);background:var(--card-bg,#fff);border-radius:6px;padding:3px 9px;font-size:12px}
+.sig-cycles-flag small{color:#b42318}.sig-cycles-flag[aria-pressed="true"]{background:#1f2937;color:#fff;border-color:#1f2937}.sig-cycles-flag[aria-pressed="true"] small{color:#fecaca}
+.sig-cycles-view{display:inline-flex;margin-inline-end:10px}.sig-cycles-view button{border:1px solid var(--border-color);background:#fff;padding:2px 10px;font-size:12px}
+.sig-cycles-view button:first-child{border-start-start-radius:6px;border-end-start-radius:6px}.sig-cycles-view button:last-child{border-start-end-radius:6px;border-end-end-radius:6px}
+.sig-cycles-view button[aria-pressed="true"]{background:#1f2937;color:#fff;border-color:#1f2937}
+.sig-cycles-ev-table{table-layout:fixed;width:100%}.sig-cycles-ev-col-site{width:22%}.sig-cycles-ev-col-stage{width:12%}
+.sig-cycles-ev-table td{padding-top:4px!important;padding-bottom:4px!important}
+.sig-cycles-ev-table .sig-cycles-ev{text-align:center;padding-inline:2px!important;font-size:10px}
+.sig-cycles-ev .open{color:#a45200;font-size:9px}.sig-cycles-ev-split{border-inline-start:2px solid #d0d7de!important}
+.sig-cycles-ev .on{display:block;background:#e4f5e9;color:#166c45;border-radius:4px;padding:2px 0;font-variant-numeric:tabular-nums}.sig-cycles-ev .off{color:#bbb}
+.sig-cycles-ev-site small{display:block}.sig-cycles-chip{display:inline-block;font-size:9px;border-radius:4px;padding:0 4px;margin-inline-start:4px;background:#fff1e7;color:#a45200}.sig-cycles-chip.red{background:#fde8e8;color:#b42318}
+.sig-cycles-note{border-inline-start:3px solid #1f2937;background:#f4f6f8;padding:7px 9px;margin:8px 0;font-size:12px}
+.sig-cycles-comment{border-top:1px solid var(--border-color);padding:6px 0;font-size:12px;white-space:pre-wrap}
+.sig-cycles-update{min-height:54px;margin:6px 0}.sig-cycles-ev-list{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:11px}.sig-cycles-ev-list .rec{color:#166c45}

@@ -4,10 +4,12 @@ import hashlib
 import os
 import urllib.error
 import urllib.request
+from datetime import timedelta
 from uuid import uuid4
 
 import frappe
 
+from sig_warehouse.sig_warehouse import commitments
 from sig_warehouse.sig_warehouse import continuity
 from sig_warehouse.sig_warehouse import field_planner as planner
 from sig_warehouse.sig_warehouse import field_planner_ai
@@ -889,6 +891,30 @@ def recommend_field_plan(week_start=None, teams=None, scope_hours=None, diameter
     selected["data"]["decision_trace"]["ai_review"] = audit
     return {"recommendation": audit, "selected_plan": selected["data"],
             "candidate_summaries": candidates, "input_hash": input_hash}
+
+
+@frappe.whitelist()
+def get_commitment_review(weeks=5):
+    """Approved TCN windows of the last few weeks against recorded visits. Read-only; no saved plan needed."""
+    _require_access()
+    today = frappe.utils.getdate(_riyadh_now().date())
+    try:
+        count = max(1, min(12, int(weeks)))
+    except (TypeError, ValueError):
+        count = 5
+    since = commitments.week_start(today) - timedelta(weeks=count - 1)
+    tcns = frappe.db.sql(
+        "SELECT site_key, planned_activity, occurred_at, tcn_window_start AS `start`, tcn_window_end AS `end` "
+        "FROM `tabSIG Evidence Event` WHERE event_code = 'TCN_GENERATED' AND IFNULL(site_key, '') <> '' "
+        "AND COALESCE(tcn_window_start, occurred_at) >= %s", (since,), as_dict=True)
+    sessions = frappe.db.sql(
+        "SELECT site_key, employee, stream, start_at FROM `tabSIG Field Session` "
+        "WHERE start_at >= %s AND disposition NOT IN ('VOID', 'IN_ERP_WINDOW')",
+        (frappe.utils.add_days(since, -1),), as_dict=True)
+    ids = sorted({s.employee for s in sessions if s.employee})
+    names = {e.name: e.employee_name for e in frappe.db.get_values(
+        "Employee", {"name": ["in", ids]}, ["name", "employee_name"], as_dict=True)} if ids else {}
+    return commitments.review(tcns, sessions, today, since, names)
 
 
 @frappe.whitelist()

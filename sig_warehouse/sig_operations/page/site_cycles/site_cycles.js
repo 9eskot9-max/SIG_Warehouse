@@ -2,7 +2,7 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({parent: wrapper, title: __('Site Cycles'), single_column: true});
     $(wrapper).find('.page-head').hide();
     const root = $('<main class="sig-cycles-page"></main>').appendTo(page.main);
-    const state = {data: {}, family: '', project: '', periodDays: 10, stage: '', query: '', includeClosed: false, page: 1, selected: '', events: [], eventStatus: 'idle', loadId: 0};
+    const state = {data: {}, family: '', project: '', periodDays: 10, stage: '', query: '', includeClosed: false, page: 1, selected: '', events: [], eventStatus: 'idle', loadId: 0, view: 'items', flag: '', progress: {}};
     const pageSize = 50;
     const stageLabel = (value) => value === '2 - Plan' ? __('2 - Execute') : value;
     const stageDefs = [
@@ -11,6 +11,37 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
         ['3 - Handover', __('Tags · As-Built Operational'), 'handover'],
         ['4 - Invoicing', __('As-Built BOQ file'), 'invoicing'],
     ];
+    // Milestones with recorded evidence (RV80 white paper green steps). Mapping is the starting line, not a milestone.
+    const MILESTONES = [
+        {stage: 1, key: 'boq', label: __('BOQ', null, 'SIG pages'), full: __('BOQ', null, 'SIG pages')},
+        {stage: 2, key: 'tcn', label: __('TCN', null, 'SIG pages'), full: __('TCN', null, 'SIG pages')},
+        {stage: 2, key: 'mir', label: __('MIR', null, 'SIG pages'), full: __('MIR', null, 'SIG pages')},
+        {stage: 2, key: 'visit', label: __('Visit', null, 'SIG pages'), full: __('Visit / Implement')},
+        {stage: 3, key: 'tags', label: __('Tags', null, 'SIG pages'), full: __('Tags', null, 'SIG pages')},
+        {stage: 3, key: 'qty', label: __('As-Built QTY'), full: __('As-Built QTY')},
+        {stage: 3, key: 'gcl', label: __('GCL / FIS'), full: __('GCL / FIS')},
+        {stage: 4, key: 'abboq', label: __('As-Built BOQ'), full: __('As-Built BOQ file')},
+        {stage: 4, key: 'invoice', label: __('Invoice'), full: __('Invoicing')},
+    ];
+    const ACTIVITY = {boq: 'BOQ', tcn: 'TCN', mir: 'MIR', visit: 'Visit', tags: 'Tags', gcl: 'Handover document', abboq: 'As-built BOQ'};
+    // {done, date} for a cycle; As-Built QTY has a state but no date.
+    const milestone = (cycle, m) => {
+        if (m.key === 'qty') {
+            const op = cycle.asbuilt_operational || {};
+            return op.applicable ? {done: Boolean(op.closed), open: !op.closed} : {na: true};
+        }
+        if (m.key === 'invoice') return {done: Boolean(extra(cycle).invoice_at), date: extra(cycle).invoice_at};
+        const a = (extra(cycle).activities || []).find((x) => x.label === ACTIVITY[m.key]);
+        return {done: Boolean(a && a.state === 'Recorded'), date: a && a.at};
+    };
+    const dayMonth = (value) => { const d = String(value || '').slice(0, 10).split('-'); return d.length === 3 ? `${d[2]}-${d[1]}` : '—'; };
+    const today = frappe.datetime.get_today();
+    const extra = (cycle) => state.progress[cycle.name] || {};
+    const FLAGS = {
+        followup: (cycle) => Boolean(extra(cycle).todo),
+        blockers: (cycle) => Boolean(cycle.delay_reason),
+        review: (cycle) => Boolean(cycle.needs_review),
+    };
     const esc = (value) => frappe.utils.escape_html(value == null ? '' : String(value));
     const date = (value) => value ? frappe.datetime.str_to_user(String(value).slice(0, 10)) : '—';
     const ownerLabel = (item) => (item.owner_names || []).join(' / ');
@@ -66,6 +97,7 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
         const query = state.query.toLowerCase();
         return sortCyclesLikeLegacy(cyclesForFamily().filter((cycle) => {
             if (state.stage && cycle.stage !== state.stage) return false;
+            if (state.flag && !FLAGS[state.flag](cycle)) return false;
             const haystack = [cycle.site, cycle.name, cycle.wo, cycle.ba, cycle.project_id, cycle.alias, cycle.family].join(' ').toLowerCase();
             return !query || haystack.includes(query);
         }));
@@ -79,10 +111,11 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
                 <button type="button" data-route="site-visits">${__('Site Visits')}</button>
                 <button type="button" data-route="field-planner">${__('Field Planner')}</button>
                 <button type="button" class="btn btn-default sig-cycles-export" style="display:none">${__('Export Excel')}</button>
+                <button type="button" class="btn btn-default sig-cycles-insights">${__('Open Ops KPIs')}</button>
                 <button type="button" class="btn btn-default sig-cycles-refresh">${__('Refresh')}</button></nav></header>
             <div class="sig-cycles-pending-total"><strong class="sig-cycles-pending-number">—</strong><span>${__('Pending cycles')}</span><small class="sig-cycles-period"></small></div>
             <section class="sig-cycles-stages"><div class="sig-cycles-section-head"><div><h2>${__('Current stage')}</h2>
-                <p>${__('Click a stage to filter the cycle list.')}</p></div><button type="button" class="btn btn-default btn-xs sig-cycles-clear-stage">${__('All stages')}</button></div>
+                <p>${__('Click a stage to filter the cycle list.')}</p></div><span class="sig-cycles-flags"></span><button type="button" class="btn btn-default btn-xs sig-cycles-clear-stage">${__('All stages')}</button></div>
                 <div class="sig-cycles-stage-grid"></div></section>
             <div class="sig-cycles-summary"></div>
             <div class="sig-cycles-toolbar"><label>${__('Project')}<select class="form-control sig-cycles-project"></select></label>
@@ -102,6 +135,7 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
         root.find('.sig-cycles-export').on('click', () => window.open(
             '/api/method/sig_warehouse.sig_warehouse.operations_workbench.export_workbook?filter=cycles&scope=all', '_blank'));
         root.find('.sig-cycles-refresh').on('click', load);
+        root.find('.sig-cycles-insights').on('click', () => window.open('/insights/dashboard/dh657cqj78', '_blank', 'noopener'));
         root.find('.sig-cycles-family').on('change', function () { state.family = this.value; state.page = 1; state.selected = ''; state.events = []; render(); });
         root.find('.sig-cycles-project').on('change', function () { state.project = this.value; state.page = 1; state.selected = ''; state.events = []; render(); });
         root.find('.sig-cycles-period-filter').on('change', function () { state.periodDays = Number(this.value) || 10; load(); });
@@ -161,6 +195,13 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
             const average = durations.length ? `${(durations.reduce((sum, value) => sum + value, 0) / durations.length).toFixed(1)} d` : '—';
             return `<button type="button" data-stage="${esc(stage)}" data-tone="${tone}" class="${state.stage === stage ? 'active' : ''}"><strong>${count}</strong><span>${esc(stageLabel(stage))}</span><small>${esc(caption)}</small><div class="sig-cycles-stage-kpis"><small><span>${__('Completed /{0}d', [state.periodDays])}</span><b title="${esc(__('Stage movement count from accepted evidence.'))}">${movements.length}</b></small><small><span>${__('Average stage')}</span><b title="n=${durations.length}; ${__('reconstructed from recorded evidence')}">${esc(average)}</b></small></div></button>`;
         }).join('');
+        const open = cyclesForFamily().filter((cycle) => !cycle.terminal);
+        const count = (key) => open.filter(FLAGS[key]).length;
+        const overdue = open.filter((cycle) => (extra(cycle).todo || {}).date && extra(cycle).todo.date < today).length;
+        root.find('.sig-cycles-flags').html([['followup', count('followup'), __('follow-ups due', null, 'SIG pages'), overdue ? __('{0} overdue', [overdue]) : ''],
+            ['blockers', count('blockers'), __('blockers', null, 'SIG pages'), ''], ['review', count('review'), __('Review due'), '']]
+            .map(([key, n, label, note]) => `<button type="button" class="sig-cycles-flag" data-flag="${key}" aria-pressed="${state.flag === key}"><b>${n}</b> ${esc(label)}${note ? ` <small>${esc(note)}</small>` : ''}</button>`).join(''));
+        root.find('.sig-cycles-flag').on('click', function () { state.flag = state.flag === this.dataset.flag ? '' : this.dataset.flag; state.page = 1; render(); });
         root.find('.sig-cycles-stage-grid').html(stages).find('button[data-stage]').on('click', function () {
             state.stage = state.stage === $(this).data('stage') ? '' : $(this).data('stage');
             state.page = 1;
@@ -216,10 +257,30 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
         }).join('');
         const pager = pageCount > 1 ? `<div class="sig-cycles-pager"><button type="button" class="btn btn-default btn-xs sig-cycles-prev" ${state.page <= 1 ? 'disabled' : ''}>${__('Previous')}</button>
             <span>${__('Page {0} of {1}', [state.page, pageCount])}</span><button type="button" class="btn btn-default btn-xs sig-cycles-next" ${state.page >= pageCount ? 'disabled' : ''}>${__('Next')}</button></div>` : '';
-        const table = `<div class="sig-cycles-table-title"><strong>${state.stage ? esc(stageLabel(state.stage)) : state.includeClosed ? __('Cycles and closed history') : __('All open cycles')}</strong><span>${allRows.length} ${__('cycles')}</span></div>
-            <table><thead><tr><th>${__('Site / WO')}</th><th>${__('Project')}</th><th>${__('Cycle stage')}</th><th>${__('Open items')}</th><th>${__('Signal')}</th></tr></thead>
-            <tbody>${body || `<tr><td colspan="5" class="sig-cycles-empty">${__('No open cycles match these filters.')}</td></tr>`}</tbody></table>${pager}`;
+        const view = `<span class="sig-cycles-view" role="group" aria-label="${__('View', null, 'SIG pages')}"><button type="button" data-view="items" aria-pressed="${state.view === 'items'}">${__('Open items')}</button><button type="button" data-view="evidence" aria-pressed="${state.view === 'evidence'}">${__('Evidence')}</button></span>`;
+        const cell = (cycle, m, i) => {
+            const v = milestone(cycle, m);
+            const cls = `sig-cycles-ev${i && MILESTONES[i - 1].stage !== m.stage ? ' sig-cycles-ev-split' : ''}`;
+            const content = v.na ? '<span class="off">–</span>' : v.open ? `<span class="open">${__('open', null, 'SIG pages')}</span>`
+                : v.done ? `<span class="on">${v.date ? esc(dayMonth(v.date)) : '✓'}</span>` : '<span class="off">–</span>';
+            const tip = `${m.full}: ${v.na ? __('No material issued') : v.open ? __('Material still to reconcile') : v.done ? (v.date ? date(v.date) : __('Done')) : __('not recorded')}`;
+            return `<td class="${cls}" title="${esc(tip)}">${content}</td>`;
+        };
+        const flagsHtml = (cycle) => {
+            const todo = extra(cycle).todo; const overdue = todo && todo.date && todo.date < today;
+            return (todo ? `<span class="sig-cycles-chip ${overdue ? 'red' : ''}" title="${esc(todo.description)}">${overdue ? __('Overdue', null, 'SIG pages') : __('ToDo', null, 'SIG pages')}</span>` : '') +
+                (extra(cycle).comment_count ? `<span class="sig-cycles-chip">${esc(extra(cycle).comment_count)} ${__('updates', null, 'SIG pages')}</span>` : '');
+        };
+        const evidenceRows = rows.filter((cycle) => !cycle.terminal);
+        const evidenceBody = evidenceRows.map((cycle) => `<tr data-cycle="${esc(cycle.name)}" class="${state.selected === cycle.name ? 'selected' : ''}"><td class="sig-cycles-ev-site"><a href="#" class="sig-cycles-site" data-cycle="${esc(cycle.name)}">${esc(cycle.site)}</a>${flagsHtml(cycle)}<small>${esc(cycle.ba || cycle.project_id || '—')}</small></td>
+            <td><span class="sig-cycles-stage tone-${stageTone(cycle.stage)}">${esc(stageLabel(cycle.stage))}</span></td>` +
+            MILESTONES.map((m, i) => cell(cycle, m, i)).join('') + '</tr>').join('');
+        const evidenceTable = `<table class="sig-cycles-ev-table"><colgroup><col class="sig-cycles-ev-col-site"><col class="sig-cycles-ev-col-stage">${'<col>'.repeat(MILESTONES.length)}</colgroup><thead><tr><th>${__('Site / WO')}</th><th>${__('Cycle stage')}</th>${MILESTONES.map((m, i) => `<th class="sig-cycles-ev${i && MILESTONES[i - 1].stage !== m.stage ? ' sig-cycles-ev-split' : ''}" title="${esc(m.full)}">${esc(m.label)}</th>`).join('')}</tr></thead><tbody>${evidenceBody || `<tr><td colspan="11" class="sig-cycles-empty">${state.progressReady ? __('No open cycles match these filters.') : __('Loading evidence…')}</td></tr>`}</tbody></table>`;
+        const table = `<div class="sig-cycles-table-title">${view}<strong>${state.stage ? esc(stageLabel(state.stage)) : state.includeClosed ? __('Cycles and closed history') : __('All open cycles')}</strong><span>${allRows.length} ${__('cycles')}</span></div>
+            ${state.view === 'evidence' ? evidenceTable : `<table><thead><tr><th>${__('Site / WO')}</th><th>${__('Project')}</th><th>${__('Cycle stage')}</th><th>${__('Open items')}</th><th>${__('Signal')}</th></tr></thead>
+            <tbody>${body || `<tr><td colspan="5" class="sig-cycles-empty">${__('No open cycles match these filters.')}</td></tr>`}</tbody></table>`}${pager}`;
         root.find('.sig-cycles-table-wrap').html(table);
+        root.find('.sig-cycles-view [data-view]').on('click', function () { state.view = this.dataset.view; renderTable(); });
         root.find('tr[data-cycle]').on('click', function (event) {
             if ($(event.target).closest('a').length) return;
             selectCycle($(this).data('cycle'));
@@ -262,11 +323,33 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
             <button type="button" class="btn btn-default btn-xs sig-cycles-open-form">${__('Open cycle')}</button></div>
             <div class="sig-cycles-detail-body"><div class="sig-cycles-detail-stage">${esc(stageLabel(cycle.stage))}${cycle.wo ? ` · ${__('WO')} ${esc(cycle.wo)}` : ''}</div>
                 <div class="sig-cycles-elapsed"><span>${cycle.terminal ? __('Elapsed') : __('Elapsed so far')}</span><b>${esc(elapsed)}</b></div>
+                ${followupHtml(cycle)}${updatesHtml(cycle)}
                 <h3>${__('Time in each stage')}</h3><div class="sig-cycles-timing-list">${timingRows || `<p class="sig-cycles-muted">${__('Stage timing unavailable')}</p>`}</div>
                 ${operationalStatus ? `<h3>${__('As-Built Operational')}</h3>${operationalStatus}` : ''}
                 <h3>${__('Open stage items')}</h3>${items || (hasOperationalTask ? '' : `<p class="sig-cycles-muted">${__('No open stage item projected.')}</p>`)}
+                <h3>${__('Evidence', null, 'SIG pages')}</h3><div class="sig-cycles-ev-list">${MILESTONES.map((m) => { const v = milestone(cycle, m); return `<span>${esc(m.full)}</span><span class="${v.done ? 'rec' : 'sig-cycles-muted'}">${v.na ? __('No material issued') : v.open ? __('open', null, 'SIG pages') : v.done ? (v.date ? esc(date(v.date)) : __('Done')) : __('not recorded')}</span>`; }).join('')}</div>
                 <h3>${__('Evidence history')}</h3>${evidenceContent}</div>`);
+        root.find('.sig-cycles-add-update').on('click', function () {
+            const content = root.find('.sig-cycles-update').val().trim();
+            if (!content) { frappe.msgprint(__('Write an update first.')); return; }
+            $(this).prop('disabled', true);
+            frappe.call({method: 'sig_warehouse.sig_warehouse.project_progress.add_comment', args: {cycle: cycle.name, content}})
+                .then(() => { frappe.show_alert({message: __('Update added'), indicator: 'green'}); load(); })
+                .always(() => $(this).prop('disabled', false));
+        });
         root.find('.sig-cycles-open-form').on('click', () => frappe.set_route('Form', 'SIG Site Cycle', cycle.name));
+    }
+
+    function followupHtml(cycle) {
+        const todo = extra(cycle).todo;
+        return todo ? `<div class="sig-cycles-note"><b>${__('Next follow-up')}</b><div>${esc(todo.description)}</div><small>${__('Due', null, 'SIG pages')} ${esc(date(todo.date))}</small></div>` : '';
+    }
+
+    function updatesHtml(cycle) {
+        const comments = extra(cycle).comments || [];
+        const list = comments.length ? comments.map((c) => `<div class="sig-cycles-comment"><div>${esc(c.content)}</div><small>${esc(c.owner)} · ${esc(date(c.creation))}</small></div>`).join('')
+            : `<p class="sig-cycles-muted">${__('No human updates yet. Add the first update below.')}</p>`;
+        return `<h3>${__('Updates', null, 'SIG pages')}</h3>${list}<textarea class="form-control sig-cycles-update" placeholder="${__('Add an update for this site…')}" aria-label="${__('Add an update for this site…')}"></textarea><button type="button" class="btn btn-primary btn-xs sig-cycles-add-update">${__('Update', null, 'SIG pages')}</button>`;
     }
 
     function selectCycle(name) {
@@ -331,6 +414,11 @@ frappe.pages['site-cycles'].on_page_load = function (wrapper) {
                     },
                 };
                 if (state.selected && !allCycles().some((cycle) => cycle.name === state.selected)) state.selected = '';
+                frappe.call({method: 'sig_warehouse.sig_warehouse.project_progress.get_progress', args: {view: 'current'}}).then((r) => {
+                    state.progress = Object.fromEntries(((r.message || {}).rows || []).map((row) => [row.name, row]));
+                    state.progressReady = true;
+                    render();
+                });
                 render();
                 if (state.data.complete === false) root.prepend(`<div class="sig-cycles-notice">${__('The visible cycle list is partial. Refine the source data before treating these counts as complete.')}</div>`);
             })

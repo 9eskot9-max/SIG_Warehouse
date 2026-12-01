@@ -45,6 +45,19 @@ def comments_for(names):
     return out
 
 
+def invoice_dates_for(names):
+    """First INVOICE_GENERATED evidence per cycle: the cycle row has no invoice date field."""
+    if not names:
+        return {}
+    marks = ','.join(['%s'] * len(names))
+    rows = frappe.db.sql(
+        "SELECT cycle, MIN(occurred_at) AS at FROM `tabSIG Evidence Event` "
+        "WHERE event_code = 'INVOICE_GENERATED' AND cycle IN (" + marks + ") GROUP BY cycle",
+        tuple(names), as_dict=True,
+    )
+    return {text_value(row.cycle): str(row.at or '') for row in rows}
+
+
 def todos_for(names):
     if not names:
         return {}
@@ -122,6 +135,9 @@ def get_events(cycle):
 
 @frappe.whitelist()
 def get_progress(project='', view='current', search=''):
+    # Same audience as the Site Cycles page, which now shows this data (it had no role check of its own).
+    from sig_warehouse.sig_warehouse.operations_workbench import _require_cycle_dashboard_access
+    _require_cycle_dashboard_access()
     project = text_value(project)
     view = text_value(view) or 'current'
     search = text_value(search).lower()
@@ -139,7 +155,9 @@ def get_progress(project='', view='current', search=''):
     if view == 'history':
         where.append("IFNULL(sc.terminal, 0) = 1")
     else:
+        # Open work only: closed cycles and parked cycles (lifecycle Parked) are not current work.
         where.append("IFNULL(sc.terminal, 0) = 0")
+        where.append("IFNULL(sc.sig_lifecycle, '') <> 'Parked'")
     if view == 'followup':
         where.append("EXISTS (SELECT 1 FROM `tabToDo` t WHERE t.reference_type = 'SIG Site Cycle' "
                      "AND t.reference_name = sc.name AND t.status NOT IN ('Closed', 'Cancelled'))")
@@ -164,6 +182,7 @@ def get_progress(project='', view='current', search=''):
     names = [text_value(row.name) for row in rows]
     comments = comments_for(names)
     todos = todos_for(names)
+    invoices = invoice_dates_for(names)
     result = []
     for row in rows:
         name = text_value(row.name)
@@ -185,7 +204,7 @@ def get_progress(project='', view='current', search=''):
             'stage_due_on': str(row.stage_due_on or '')[:10],
             'todo': task_rows[0] if task_rows else None,
             'comments': comments.get(name) or [], 'comment_count': len(comments.get(name) or []),
-            'latest_comment': latest,
+            'latest_comment': latest, 'invoice_at': invoices.get(name, ''),
         }
         result.append(record)
     due = 0

@@ -12,6 +12,7 @@ frappe.pages['site-visits'].on_page_load = function (wrapper) {
     nav.find('[data-route="planner"]').on('click', () => frappe.set_route('field-planner'));
     nav.find('.sig-ops-refresh').on('click', () => load());
     const state = {stream: '', site: '', person: '', status: '', view: 'current', search: '', selected: null, period: 'week', anchor: frappe.datetime.get_today(), dateFrom: '', dateTo: '', historyFrom: '', historyTo: ''};
+    state.kind = '';
     let movement = null, movementRequest = 0, highlightedVisit = null, focusRequest = 0;
     const mapView = {box: [20, 35, 830, 760], towns: true, zones: true, zoneCells: null, base: 'drawing', leaflet: null, roadView: null};
     const esc = (v) => frappe.utils.escape_html(String(v || ''));
@@ -72,7 +73,8 @@ frappe.pages['site-visits'].on_page_load = function (wrapper) {
         // Delegated: the tiles are re-rendered on every load(), so bind once on the
         // static parent rather than re-binding (and leaking listeners) after each render.
         root.find('.sig-sv-summary').on('click', '.sig-sv-tile', function () {
-            state.view = $(this).data('view');
+            if ($(this).data('kind')) { state.kind = state.kind === $(this).data('kind') ? '' : $(this).data('kind'); renderTable(lastPayload); return; }
+            state.view = $(this).data('view'); state.kind = '';
             load();
         });
     }
@@ -120,10 +122,13 @@ frappe.pages['site-visits'].on_page_load = function (wrapper) {
         d.show();
     }
 
+    // Kind: the visit's order on its cycle (first, repeat) or no cycle at all. Type: leader's, else the site's TCN of the past week.
+    const KIND = {first: __('First visit'), revisit: __('Revisit'), unallocated: __('No open cycle')};
     function summaryHtml(s) {
-        const tile = (label, n, view) => `<div class="sig-sv-tile" data-view="${view}"><div class="sig-sv-tile-n">${n}</div><div class="sig-sv-tile-l">${__(label)}</div></div>`;
-        return tile('Open now', s.open_now, 'open') + tile('Visits today', s.visits_today, 'today')
-            + tile('Needs review', s.needs_review, 'review') + tile('Sites in period', s.sites_in_period, 'current');
+        const tile = (label, count, attrs, note) => `<div class="sig-sv-tile${attrs.includes(`"${state.kind}"`) && state.kind ? ' is-active' : ''}" ${attrs}><div class="sig-sv-tile-n">${count}</div><div class="sig-sv-tile-l">${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</div></div>`;
+        return tile(KIND.first, s.first_visits || 0, 'data-kind="first"', __('Execution')) + tile(KIND.revisit, s.revisits || 0, 'data-kind="revisit"', __('Handover, PAT, rework'))
+            + tile(KIND.unallocated, s.no_cycle || 0, 'data-kind="unallocated"', __('Not attached to work')) + tile(__('Needs review'), s.needs_review, 'data-view="review"', '')
+            + tile(__('No type'), s.untyped || 0, 'data-kind="untyped"', __('No TCN in the past week'));
     }
 
     function statusBadge(row) {
@@ -137,12 +142,13 @@ frappe.pages['site-visits'].on_page_load = function (wrapper) {
     function rowHtml(row) {
         const when = visitDateTime(row.start_at, row.end_at);
         const siteLabel = row.site_linked ? row.site : (row.site || __('Unresolved site'));
-        const description = [familyLabel(row.project_family), row.activity_code && row.activity_code !== 'UNSPECIFIED' ? row.activity_code : ''].filter(Boolean).join(' · ') || '—';
-        const minutes = row.hours != null ? Math.round(Number(row.hours) * 60) + ' ' + __('min') : '—';
+        const typeLabel = row.type_resolved ? (row.type_source && row.type_source !== 'leader' ? `${row.type_resolved} · ${__('TCN')} ${row.type_source.slice(8, 10)}-${row.type_source.slice(5, 7)}` : row.type_resolved) : '';
+        const description = [familyLabel(row.project_family), typeLabel].filter(Boolean).join(' · ') || '—';
+        const kind = row.kind === 'revisit' ? `${KIND.revisit} #${row.ordinal}` : KIND[row.kind] || '';
         return `<tr class="sig-sv-row" tabindex="0" data-name="${esc(row.name)}">
             <td><b class="sig-sv-site">${esc(siteLabel)}</b><br><span class="text-muted small">${esc(description)}</span></td>
             <td>${esc(row.reporter_name)}<br><div class="sig-sv-when">${when}</div></td>
-            <td>${minutes}<br><span class="text-muted small">${row.photo_count} ${__('Pics')}</span></td>
+            <td><span class="sig-sv-kind ${esc(row.kind)}">${esc(kind)}</span><br><span class="text-muted small">${row.photo_count} ${__('Pics')}</span></td>
             <td>${statusBadge(row)}</td>
         </tr>`;
     }
@@ -165,13 +171,14 @@ frappe.pages['site-visits'].on_page_load = function (wrapper) {
         root.find('.sig-sv-view').val(state.view);
         root.find('.sig-sv-search').val(state.search);
         root.find('.sig-sv-summary').html(summaryHtml(payload.summary || {}));
+        if (state.kind) payload = Object.assign({}, payload, {rows: (payload.rows || []).filter((r) => state.kind === 'untyped' ? !r.type_resolved : r.kind === state.kind)});
         const wrap = root.find('.sig-sv-table-wrap');
         if (!payload.rows || !payload.rows.length) {
             wrap.html(`<div class="text-muted text-center" style="padding:30px">${__('No visits in this view.')}</div>`);
             return;
         }
         wrap.html(`<table class="table table-bordered sig-sv-table">
-            <thead><tr><th>${__('Site / Description')}</th><th>${__('Person · When')}</th><th>${__('Duration · Pics')}</th><th>${__('Status')}</th></tr></thead>
+            <thead><tr><th>${__('Site / Description')}</th><th>${__('Person · When')}</th><th>${__('Visit · Pics')}</th><th>${__('Status')}</th></tr></thead>
             <tbody>${payload.rows.map(rowHtml).join('')}</tbody></table>`);
         wrap.find('.sig-sv-row').on('click keydown', function (e) { if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); state.selected = $(this).data('name'); wrap.find('.sig-sv-row').removeClass('selected'); $(this).addClass('selected'); root.find('.sig-sv-detail').removeClass('is-closed').addClass('is-open'); showDetail(state.selected); focusVisitOnMap(state.selected); });
     }

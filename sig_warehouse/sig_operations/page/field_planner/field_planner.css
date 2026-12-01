@@ -207,3 +207,16 @@ body:has(.sig-planner-topbar) .body-sidebar-container,body:has(.sig-ops-header) 
 .sig-planner-weekly-save-icon { display: inline-grid; width: 19px; height: 19px; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .2); font-size: 13px; }
 .sig-planner-weekly-history { margin-top: 12px; }
 @media (max-width: 800px) { .sig-planner-weekly-fields { grid-template-columns: 1fr; } }
+
+/* TCN commitments, 2 Dec 2026 */
+.sig-planner-kpi{border:1px solid #dfe4e8;border-radius:10px;background:#fff;padding:12px 14px;margin:10px 0}
+.sig-planner-kpi-head h3{margin:0;font-size:15px}.sig-planner-kpi-head p{margin:2px 0 8px;font-size:12px;color:#66788a}
+.sig-planner-kpi-totals{font-size:13px;margin-bottom:8px}.sig-planner-kpi-totals b{font-size:16px}
+.sig-planner-kpi-totals .met{color:#166c45}.sig-planner-kpi-totals .late{color:#a45200}.sig-planner-kpi-totals .missed{color:#b42318}
+.sig-planner-kpi-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:14px}.sig-planner-kpi-grid h4{font-size:12px;margin:0 0 6px;color:#3d4248}
+.sig-planner-kpi-week{display:grid;grid-template-columns:78px 1fr 28px;gap:6px;align-items:center;font-size:11px;margin-bottom:4px}
+.sig-planner-kpi-bar{display:flex;height:16px;border-radius:4px;overflow:hidden;background:#f3f4f6}
+.sig-planner-kpi-bar span{color:#fff;font-size:10px;text-align:center;line-height:16px;min-width:14px}
+.sig-planner-kpi-bar .met{background:#2f855a}.sig-planner-kpi-bar .late{background:#d69e2e}.sig-planner-kpi-bar .missed{background:#c53030}.sig-planner-kpi-bar .pending{background:#a0aec0}
+.sig-planner-kpi-table{font-size:11px;width:100%}.sig-planner-kpi-table td,.sig-planner-kpi-table th{padding:2px 4px;border-bottom:1px solid #eef1f4;text-align:start}
+@media (max-width:1000px){.sig-planner-kpi-grid{grid-template-columns:1fr}}

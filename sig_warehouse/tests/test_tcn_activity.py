@@ -31,11 +31,18 @@ def test_visit_inside_window_takes_tcn_type():
     assert ta.match([t("PAT", "2026-11-03 00:00", "2026-11-05 23:00")], date(2026, 11, 5)) == ("PAT", "PAT", "")
 
 
-def test_one_day_slack_and_outside():
+def test_slack_before_and_a_week_after_the_window():
     tcns = [t("PAT", "2026-11-03 00:00")]
     assert ta.match(tcns, date(2026, 11, 2))[0] == "PAT"
-    assert ta.match(tcns, date(2026, 11, 4))[0] == "PAT"
-    assert ta.match(tcns, date(2026, 11, 5)) == (None, "", "")
+    assert ta.match(tcns, date(2026, 11, 10))[0] == "PAT"
+    assert ta.match(tcns, date(2026, 11, 1)) == (None, "", "")
+    assert ta.match(tcns, date(2026, 11, 11)) == (None, "", "")
+
+
+def test_match_with_start_reports_the_matched_tcn():
+    tcns = [t("DC", "2026-10-20 00:00"), t("PAT", "2026-11-03 00:00")]
+    assert ta.match_with_start(tcns, date(2026, 11, 6)) == ("PAT", "PAT", "", date(2026, 11, 3))
+    assert ta.match_with_start([], date(2026, 11, 6)) == (None, "", "", None)
 
 
 def test_nearest_tcn_wins():

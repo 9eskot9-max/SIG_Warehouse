@@ -695,6 +695,25 @@ frappe.pages['field-planner'].on_page_load = async function (wrapper) {
         return project && project !== 'NA' && project !== po ? __('Project {0}', [project]) : '';
     }
 
+    function loadCommitments() {
+        frappe.call({method: 'sig_warehouse.sig_warehouse.field_planner_api.get_commitment_review'}).then((r) => {
+            const m = r.message || {}; const box = root.find('[data-commitments]');
+            const weeks = Object.entries(m.weeks || {});
+            const total = (w) => (w.met || 0) + (w.late || 0) + (w.missed || 0) + (w.pending || 0);
+            const bar = (w) => ['met', 'late', 'missed', 'pending'].map((k) => w[k] ? `<span class="${k}" style="flex:${w[k]}" title="${esc(__(k))}: ${w[k]}">${w[k]}</span>` : '').join('');
+            const sum = weeks.reduce((a, [, w]) => { ['met', 'late', 'missed', 'pending'].forEach((k) => { a[k] = (a[k] || 0) + (w[k] || 0); }); return a; }, {});
+            const leaders = Object.entries(m.team || {}).sort((a, b) => ((b[1].met || 0) + (b[1].late || 0)) - ((a[1].met || 0) + (a[1].late || 0)));
+            const load = Object.entries(m.week_visits || {}).sort((a, b) => b[1] - a[1]);
+            const missed = m.missed || [];
+            box.html(`<div class="sig-planner-kpi-head"><h3>${__('TCN commitments')}</h3><p>${__('Each approved TCN window, checked against recorded visits: met in the window, visited up to 7 days late, or missed. Measured from evidence; no saved plan needed.')}</p></div>
+                <div class="sig-planner-kpi-totals"><b class="met">${sum.met || 0}</b> ${__('met')} · <b class="late">${sum.late || 0}</b> ${__('late')} · <b class="missed">${sum.missed || 0}</b> ${__('missed')} · <b>${sum.pending || 0}</b> ${__('still open')} <small>${__('since {0}', ['01-Nov'])}</small></div>
+                <div class="sig-planner-kpi-grid"><div><h4>${__('By week (TCN start)')}</h4>${weeks.map(([wk, w]) => `<div class="sig-planner-kpi-week"><span>${esc(wk)}</span><div class="sig-planner-kpi-bar">${bar(w)}</div><small>${total(w)}</small></div>`).join('')}</div>
+                <div><h4>${__('Visited windows by leader')}</h4><table class="sig-planner-kpi-table"><tr><th></th><th>${__('met')}</th><th>${__('late')}</th></tr>${leaders.map(([n, v]) => `<tr><td>${esc(n)}</td><td>${v.met || 0}</td><td>${v.late || 0}</td></tr>`).join('')}</table></div>
+                <div><h4>${__('This week: visits by leader')}</h4><table class="sig-planner-kpi-table"><tr><th></th><th>${__('visits')}</th><th>${__('incident')}</th></tr>${load.map(([n, v]) => `<tr><td>${esc(n)}</td><td>${v}</td><td>${(m.week_incident || {})[n] || 0}</td></tr>`).join('')}</table><small>${__('Incident visits use crew time but are not planned stops.')}</small></div></div>
+                <details><summary>${__('{0} missed windows', [missed.length])}</summary><table class="sig-planner-kpi-table">${missed.slice(0, 80).map((c) => `<tr><td><a href="#">${esc(c.site)}</a></td><td>${esc(c.code || '')}</td><td>${esc(c.start)} → ${esc(c.end)}</td></tr>`).join('')}</table></details>`);
+        }).catch(() => root.find('[data-commitments]').html(''));
+    }
+
     function renderFull(data) {
         const stats = data.summary || {};
         const projectPositions = (data.team_positions || []).filter((p) => p.state !== 'Incident');
@@ -845,6 +864,8 @@ frappe.pages['field-planner'].on_page_load = async function (wrapper) {
         // Keep the comments panel outside the subtree rebuilt below, then
         // place it directly after the map and before the planning tabs.
         weekly.detach();
+        // Approved TCN windows are the plan of record: measured from evidence, no saved plan needed.
+        setTimeout(loadCommitments, 0);
         root.html('<div class="sig-planner-shell">' +
             '<section class="sig-planner-toolbar"><div class="sig-planner-toolbar-head"><div class="sig-planner-toolbar-title"><h2>' + (filters.mode === 'Incident' ? __('Incident plan') : __('Field plan')) +
             '</h2><p>' + esc(fmtDates(horizon[0] || '')) + ' – ' + esc(fmtDates(horizon[horizon.length - 1] || '')) +
@@ -860,7 +881,7 @@ frappe.pages['field-planner'].on_page_load = async function (wrapper) {
                 esc(fmtDates(data.decision_trace.week_start || '')) + ' · ' + esc(data.decision_trace.generated_at_riyadh || '') + '</span><div>' +
                 '<button type="button" class="btn btn-default" data-export-trace>' + __('Export trace JSON') + '</button>' +
                 '<button type="button" class="btn btn-default" data-export-trace-csv>' + __('Export trace CSV') + '</button></div></section>' : '') +
-            classificationWarning + nextDayTcnPanel + '<section class="sig-planner-teams" id="sig-planner-teams"></section><section class="sig-planner-context"><div><div class="sig-planner-context-title">' +
+            classificationWarning + nextDayTcnPanel + '<section class="sig-planner-kpi" data-commitments><p>' + esc(__('Loading TCN commitments…')) + '</p></section><section class="sig-planner-teams" id="sig-planner-teams"></section><section class="sig-planner-context"><div><div class="sig-planner-context-title">' +
             '<i id="sig-planner-team-dot"></i><h3 id="sig-planner-team-name"></h3>' +
             (filters.mode === 'DC' && canUpdatePosition() ? '<button type="button" class="btn btn-default sig-planner-update-main" data-action="position">' + __('Update position') + '</button>' : '') +
             '</div><p id="sig-planner-team-context"></p></div>' +

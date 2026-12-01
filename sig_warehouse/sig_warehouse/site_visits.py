@@ -16,7 +16,7 @@ one pre-existing cycle each, none created a second/competing cycle).
 import frappe
 from sig_warehouse.sig_warehouse.project_family import normalize_family, resolve_project_family
 
-from sig_warehouse.sig_warehouse import field_feed, field_sessions as fs
+from sig_warehouse.sig_warehouse import field_feed, field_sessions as fs, tcn_activity
 from sig_warehouse.sig_warehouse.employee_phones import load_directory, phone_key
 
 # stream -> the PM who owns that WhatsApp group (owner decision, 2026-09-22).
@@ -157,6 +157,36 @@ def get_visits(stream='', site='', person='', status='', view='current', search=
             cycles.setdefault(c.site_key, []).append(c)
             cycles_by_name[c.name] = c
 
+    # Visit type: the leader's, else the nearest TCN of the site (tcn_activity.match: window, one day before,
+    # seven days after). Visit order: position among the visits attached to the same cycle.
+    tcn_by_site = {}
+    if site_keys:
+        for t in frappe.db.sql(
+                "SELECT site_key, planned_activity, occurred_at, tcn_window_start, tcn_window_end "
+                "FROM `tabSIG Evidence Event` WHERE event_code = 'TCN_GENERATED' AND site_key IN %s "
+                "AND IFNULL(planned_activity, '') <> ''", (tuple(site_keys),), as_dict=True):
+            tcn_by_site.setdefault(t.site_key, []).append({
+                'activity': t.planned_activity, 'start': t.tcn_window_start or t.occurred_at,
+                'end': t.tcn_window_end or t.occurred_at})
+    visit_order = {}
+    linked_cycles = list({c for c in visit_cycles.values() if c})
+    if linked_cycles:
+        ranked = {}
+        for v in frappe.db.sql("SELECT name, cycle FROM `tabSIG Field Visit` WHERE cycle IN %s "
+                               "ORDER BY cycle, start_at, name", (tuple(linked_cycles),), as_dict=True):
+            ranked[v.cycle] = ranked.get(v.cycle, 0) + 1
+            visit_order[v.name] = ranked[v.cycle]
+
+    def resolve_type(r):
+        current = r.activity_code or 'UNSPECIFIED'
+        if current != 'UNSPECIFIED':
+            return current, 'leader'
+        day = frappe.utils.getdate(r.start_at) if r.start_at else None
+        if not day:
+            return '', ''
+        activity, _scope, _note, start = tcn_activity.match_with_start(tcn_by_site.get(r.site_key, []), day)
+        return (activity or ''), (str(start)[:10] if activity and start else '')
+
     family_cache = {}
 
     def project_family(cycle):
@@ -191,6 +221,7 @@ def get_visits(stream='', site='', person='', status='', view='current', search=
 
     result = []
     now_open_count = today_count = review_count = unclassified_count = 0
+    first_count = revisit_count = no_cycle_count = untyped_count = 0
     today = frappe.utils.nowdate()
     sites_this_week = set()
     sites_in_period = set()
@@ -213,7 +244,11 @@ def get_visits(stream='', site='', person='', status='', view='current', search=
             cycle_data = None
         else:
             cycle_data = context
+        type_resolved, type_source = resolve_type(r)
+        ordinal = visit_order.get(r.visit, 0) if r.visit else 0
+        kind = 'unallocated' if not cycle_data else ('revisit' if ordinal >= 2 else 'first')
         record = {
+            'type_resolved': type_resolved, 'type_source': type_source, 'kind': kind, 'ordinal': ordinal,
             'name': r.name, 'stream': r.stream, 'stream_label': STREAM_LABEL.get(r.stream, r.stream),
             'pm': STREAM_PM.get(r.stream, ''), 'site': r.site_key, 'site_linked': bool(r.site),
             'reporter': r.reporter, 'reporter_name': display_name(r), 'whatsapp_name': r.reporter_name, 'employee': r.employee,
@@ -236,6 +271,14 @@ def get_visits(stream='', site='', person='', status='', view='current', search=
             review_count += 1
         if (r.activity_code or 'UNSPECIFIED') == 'UNSPECIFIED':
             unclassified_count += 1
+        if not type_resolved:
+            untyped_count += 1
+        if kind == 'first':
+            first_count += 1
+        elif kind == 'revisit':
+            revisit_count += 1
+        else:
+            no_cycle_count += 1
         if str(r.start_at or '')[:10] >= week_ago:
             sites_this_week.add(r.site_key)
         if r.site_key:
@@ -247,7 +290,7 @@ def get_visits(stream='', site='', person='', status='', view='current', search=
             continue
         if view == 'today' and str(r.start_at or '')[:10] != today:
             continue
-        if view == 'unclassified' and (r.activity_code or 'UNSPECIFIED') != 'UNSPECIFIED':
+        if view == 'unclassified' and type_resolved:
             continue
         if view == 'thisweek' and str(r.start_at or '')[:10] < week_ago:
             continue
@@ -257,7 +300,8 @@ def get_visits(stream='', site='', person='', status='', view='current', search=
         'result': 'ok', 'rows': result, 'truncated': truncated,
         'streams': [{'value': k, 'label': v, 'pm': STREAM_PM.get(k, '')} for k, v in STREAM_LABEL.items()],
         'summary': {'open_now': now_open_count, 'visits_today': today_count, 'needs_review': review_count,
-                    'unclassified': unclassified_count, 'sites_this_week': len(sites_this_week),
+                    'unclassified': unclassified_count, 'untyped': untyped_count, 'first_visits': first_count,
+                    'revisits': revisit_count, 'no_cycle': no_cycle_count, 'sites_this_week': len(sites_this_week),
                     'sites_in_period': len(sites_in_period)},
     }
 
