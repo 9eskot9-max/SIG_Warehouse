@@ -6,10 +6,6 @@
 frappe.pages['employee-workbench'].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({parent: wrapper, title: '', single_column: true});
     $(wrapper).find('.page-head').hide();
-    const openOriginalWorkspace = () => {
-        window.sessionStorage.setItem('sig_my_work_allow_native_workspace_once', '1');
-        frappe.set_route('Workspaces', 'SIG - My Work');
-    };
     const language = String(frappe.boot?.lang || 'en').toLowerCase();
     const root = $('<main class="sig-emp-home"></main>')
         .attr('dir', language.startsWith('ar') ? 'rtl' : 'ltr')
@@ -84,7 +80,7 @@ frappe.pages['employee-workbench'].on_page_load = function (wrapper) {
                 <div><div class="sig-emp-eyebrow">${__('My work')}</div>
                     <h1>${__('Employee page')}</h1>
                     <p>${hello}</p></div>
-                <div class="sig-emp-header-actions"><button type="button" class="btn btn-default sig-emp-native-workspace">${__('Original Employee Workspace')}</button>
+                <div class="sig-emp-header-actions">
                     <span class="sig-emp-header-mark" aria-hidden="true"><i class="fa fa-user-circle-o"></i></span></div>
             </header>
             ${missing}
@@ -99,7 +95,6 @@ frappe.pages['employee-workbench'].on_page_load = function (wrapper) {
             if (routeOptions) frappe.route_options = routeOptions;
             if (Array.isArray(route) && route.length) frappe.set_route(...route);
         });
-        root.find('.sig-emp-native-workspace').on('click', openOriginalWorkspace);
     }
 
     frappe.call({

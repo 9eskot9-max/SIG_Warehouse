@@ -396,7 +396,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
         const box = dialog.fields_dict.body.$wrapper[0];
         box.innerHTML = `<p class="sig-pc-compare-note">${__('Fields marked Same match on every receipt. Matching details do not establish a duplicate.')}</p><div class="sig-pc-compare" style="--n:${items.length}">${items.map((r, i) => `<section>
             <div class="sig-pc-compare-img" data-i="${i}">${__('Loading receipt…')}</div>
-            <dl>${fields.map(([name, get]) => `<dt>${__(name)}${same(get) ? ` <span class="sig-pc-same">${__('Same')}</span>` : ''}</dt><dd>${esc(get(r) || '—')}</dd>`).join('')}</dl>
+            <dl>${fields.map(([name, get]) => `<dt>${__(name, null, 'SIG pages')}${same(get) ? ` <span class="sig-pc-same">${__('Same', null, 'SIG pages')}</span>` : ''}</dt><dd>${esc(get(r) || '—')}</dd>`).join('')}</dl>
             ${i ? `<a href="#" data-open="${esc(r.name)}">${__('Open record')}</a>` : `<strong>${__('Receipt on screen')}</strong>`}</section>`).join('')}</div>`;
         const urls = [];
         dialog.onhide = () => urls.forEach((u) => URL.revokeObjectURL(u));
@@ -413,7 +413,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
                     urls.push(url);
                     mime = m.mime_type;
                 }
-                slot.innerHTML = mime === 'application/pdf' ? `<iframe src="${esc(url)}" title="${esc(__('Receipt'))}"></iframe>` : `<img src="${esc(url)}" alt="${esc(__('Receipt'))}">`;
+                slot.innerHTML = mime === 'application/pdf' ? `<iframe src="${esc(url)}" title="${esc(__('Receipt', null, 'SIG pages'))}"></iframe>` : `<img src="${esc(url)}" alt="${esc(__('Receipt', null, 'SIG pages'))}">`;
             } catch (e) { slot.textContent = __('Receipt preview unavailable — use Open record'); }
         });
         box.querySelectorAll('[data-open]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); dialog.hide(); frappe.set_route('Form', 'SIG PC Transaction', a.dataset.open); }));
