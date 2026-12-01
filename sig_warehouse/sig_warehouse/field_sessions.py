@@ -14,6 +14,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
+from sig_warehouse.sig_warehouse.employee_phones import phone_key
+
 SHEET_ID = "1wgxHyL5IFxaCIgaS0TBelzGQVXuvgrFnHibIpc3IoFo"
 GRACE_HOURS = 6
 CAP_HOURS = 24
@@ -129,7 +131,8 @@ def parse_row(row, known_sites=None):
         return None
     text = (m.get("text") or m.get("caption") or "") if mtype == "text" else ""
     kind, site, act_raw, act_code = classify_text(text, known_sites) if mtype == "text" else ("MEDIA", None, None, None)
-    phone = str(user.get("phone") or re.sub(r"\D", "", str(user.get("id") or "")) or "")
+    sender_id = str(user.get("id") or "")
+    phone = str(user.get("phone") or phone_key(sender_id) or sender_id)
     return {
         "msg_key": msgid, "at": parse_ts(received), "stream": stream, "group": conv,
         "reporter": phone, "reporter_name": user.get("name") or phone, "kind": kind,
@@ -138,7 +141,7 @@ def parse_row(row, known_sites=None):
 
 
 # ---------------------------------------------------------------- assemble
-def assemble(messages, now, known_sites=None, reparse_from=None):
+def assemble(messages, now, known_sites=None, reparse_from=None, resolve_reporter=None):
     """Messages -> (sessions, exceptions). Sessions: COMPLETED / AUTO_CLOSED / OPEN."""
     sessions, exceptions = [], []
     open_by_stream = {}       # stream -> list of open sessions
@@ -147,9 +150,15 @@ def assemble(messages, now, known_sites=None, reparse_from=None):
     site_lookup = _site_lookup(known_sites)
     reparse_cutoff = parse_ts(reparse_from) if isinstance(reparse_from, str) else reparse_from
 
-    # Re-parse stored raw text when an earlier feed version failed to capture a
-    # site key. This lets the normal rolling reassembly recover recent messages
-    # after parser rules improve without requiring a historical import.
+    def identity(msg):
+        sender = msg["reporter"]
+        employee = resolve_reporter(sender, msg["at"]) if resolve_reporter else None
+        if employee:
+            return ("employee", employee)
+        return ("sender", phone_key(sender) or sender or msg["msg_key"])
+
+    # Re-parse stored raw text in the rolling window when the earlier feed
+    # failed to capture a site key.
     prepared = []
     for msg in messages:
         if (reparse_cutoff and msg.get("at") >= reparse_cutoff and
@@ -158,7 +167,7 @@ def assemble(messages, now, known_sites=None, reparse_from=None):
             if kind == msg["kind"] and site:
                 msg = dict(msg)
                 msg["site"] = site
-        prepared.append(msg)
+        prepared.append(dict(msg, reporter_identity=identity(msg)))
 
     def new_exc(msg, code, note=""):
         exceptions.append({"code": code, "msg_key": msg["msg_key"], "at": fmt(msg["at"]), "stream": msg["stream"], "site": msg["site"],
@@ -170,7 +179,7 @@ def assemble(messages, now, known_sites=None, reparse_from=None):
         if diag:
             s["diagnostics"].append(diag)
         open_by_stream[s["stream"]].remove(s)
-        last_closed[(s["stream"], s["reporter"], s["site"])] = s
+        last_closed[(s["stream"], s["reporter_identity"], s["site"])] = s
 
     def expire(stream, at):
         for s in list(open_by_stream.get(stream, [])):
@@ -188,21 +197,24 @@ def assemble(messages, now, known_sites=None, reparse_from=None):
         expire(st, msg["at"])
 
         for s in opens:                      # activity keeps a session alive; media counts as photos
-            if s["reporter"] == msg["reporter"]:
+            if s["reporter_identity"] == msg["reporter_identity"]:
                 s["last_activity"] = msg["at"]
                 if msg["kind"] == "MEDIA":
                     s["photos"] += 1
 
         if msg["kind"] == "START":
-            dup = next((s for s in opens if s["reporter"] == msg["reporter"] and s["site"] == msg["site"]
+            dup = next((s for s in opens if s["reporter_identity"] == msg["reporter_identity"] and s["site"] == msg["site"]
                         and msg["at"] - s["start_at"] <= timedelta(minutes=DUP_START_MIN)), None)
             if dup:
+                if dup["reporter"] != msg["reporter"] and msg["reporter_identity"][0] == "employee":
+                    new_exc(msg, "DUPLICATE_START_OTHER_PHONE", "same Employee already started this visit")
                 continue
-            for s in [x for x in opens if x["reporter"] == msg["reporter"]]:
+            for s in [x for x in opens if x["reporter_identity"] == msg["reporter_identity"]]:
                 close(s, msg["at"], "AUTO_CLOSED", "START_WHILE_REPORTER_OPEN")
             s = {"session_key": "%s|%s|%s|%s" % (msg["stream"], msg["group"], msg["msg_key"], msg["site"]),
                  "stream": st, "group": msg["group"], "site": msg["site"], "reporter": msg["reporter"],
-                 "reporter_name": msg["reporter_name"], "start_at": msg["at"], "end_at": None,
+                 "reporter_name": msg["reporter_name"], "reporter_identity": msg["reporter_identity"],
+                 "start_at": msg["at"], "end_at": None,
                  "last_activity": msg["at"], "activity_code": msg["activity_code"],
                  "activity_raw": msg["activity_raw"], "photos": 0, "status": "OPEN", "hours": None,
                  "diagnostics": [], "start_msg": msg["msg_key"], "end_msg": None}
@@ -214,7 +226,7 @@ def assemble(messages, now, known_sites=None, reparse_from=None):
             target, diag = None, None
             if msg["site"]:
                 same = [s for s in opens if s["site"] == msg["site"]]
-                mine = [s for s in same if s["reporter"] == msg["reporter"]]
+                mine = [s for s in same if s["reporter_identity"] == msg["reporter_identity"]]
                 if len(mine) == 1:
                     target = mine[0]
                 elif len(mine) > 1:
@@ -223,8 +235,8 @@ def assemble(messages, now, known_sites=None, reparse_from=None):
                 elif not same:
                     # If Start lacked a parseable site, a single site-less open
                     # session from this reporter can safely inherit the End's code.
-                    unresolved = [s for s in opens if s["reporter"] == msg["reporter"] and not s["site"]]
-                    near = [s for s in opens if s["reporter"] == msg["reporter"] and near_code(s["site"], msg["site"])]
+                    unresolved = [s for s in opens if s["reporter_identity"] == msg["reporter_identity"] and not s["site"]]
+                    near = [s for s in opens if s["reporter_identity"] == msg["reporter_identity"] and near_code(s["site"], msg["site"])]
                     if len(unresolved) == 1:
                         target = unresolved[0]
                         target["site"] = msg["site"]
@@ -244,7 +256,7 @@ def assemble(messages, now, known_sites=None, reparse_from=None):
                     new_exc(msg, "AMBIGUOUS_END_TARGET", "several open sessions at this site")
                     continue
             else:
-                mine = [s for s in opens if s["reporter"] == msg["reporter"]]
+                mine = [s for s in opens if s["reporter_identity"] == msg["reporter_identity"]]
                 if len(mine) == 1:
                     target = mine[0]
                 elif len(mine) > 1:
@@ -256,7 +268,7 @@ def assemble(messages, now, known_sites=None, reparse_from=None):
                     new_exc(msg, "AMBIGUOUS_END_TARGET", "bare End, several open sessions in the stream")
                     continue
             if target is None:
-                lc = last_closed.get((st, msg["reporter"], msg["site"]))
+                lc = last_closed.get((st, msg["reporter_identity"], msg["site"]))
                 if lc and lc["end_at"] and msg["at"] - lc["end_at"] <= timedelta(minutes=DUP_END_MIN):
                     continue                      # repeated End for the session that just closed
                 if (lc and msg["site"] and lc["status"] == "AUTO_CLOSED" and "START_WITHOUT_END" in lc["diagnostics"]

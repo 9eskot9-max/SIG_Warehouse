@@ -10,6 +10,7 @@ import types
 import pytest
 
 from sig_warehouse.sig_warehouse import pc_clearance_rules as rules
+from sig_warehouse.sig_warehouse.employee_phones import PhoneDirectory
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -84,7 +85,7 @@ def app(monkeypatch):
     actor = record(name="HR-EMP-00007", employee_name="Waleed", status="Active")
     scopes = json.loads((ROOT / "sig_warehouse/pc_review_scopes.json").read_text())
     context = {"user": fake.session.user, "roles": {"SIG PC Clearance"}, "actor": actor,
-               "employees": [employee, actor], "phones": {"966598366060": {employee.name: employee}},
+               "employees": [employee, actor], "phones": PhoneDirectory([employee, actor]),
                "scopes": scopes}
     receipt = record(doctype="SIG PC Transaction", name="RECEIPT-1", source_id="SOURCE-1",
                      employee_name="966598366060", transaction_date="2026-10-19", amount=250,
@@ -389,7 +390,8 @@ def test_sender_and_reviewer_boundaries(app, case):
     if case == "unmatched":
         receipt.employee_name = "966500000000"
     elif case == "ambiguous":
-        context["phones"]["966598366060"]["OTHER"] = Record(name="OTHER", status="Active")
+        context["phones"].employees["OTHER"] = Record(name="OTHER", status="Active")
+        context["phones"].add("OTHER", receipt.employee_name, ["pc"])
     elif case == "inactive":
         employee.status = "Left"
     elif case == "unassigned":
@@ -442,10 +444,9 @@ def test_cycle_dates_fail_closed_on_unknown_format():
 
 def test_native_query_scopes_before_pagination_and_direct_read_agrees(app):
     module, fake, receipt, context = app
-    fake.get_all = lambda *args, **kwargs: [Record(employee_name=receipt.employee_name),
-                                           Record(employee_name="966500000000")]
+    fake.get_all = lambda *args, **kwargs: [receipt, Record(name="OTHER", employee_name="966500000000")]
     condition = module.transaction_query_conditions()
-    assert "966598366060" in condition and "966500000000" not in condition
+    assert receipt.name in condition and "OTHER" not in condition
     assert module.transaction_permission(receipt) is True  # native read still required
     assert module.transaction_permission(Record(employee_name="966500000000")) is False
     context["actor"].name = "HR-EMP-00013"
@@ -460,15 +461,27 @@ def test_native_finance_access_is_preserved(app):
     assert module.transaction_permission(receipt) is True
 
 
+def test_historical_phone_does_not_grant_scope_for_later_receipts(app):
+    module, fake, receipt, context = app
+    receipt["employee_name"] = "966550000002"
+    employee = context["employees"][0]
+    context["phones"].add(employee.name, receipt.employee_name, ["pc"], valid_through="2026-10-31")
+    later = Record(receipt, name="AFTER-RETIREMENT", transaction_date="2026-11-01")
+    fake.get_all = lambda *args, **kwargs: [receipt, later]
+    assert module.transaction_permission(receipt) is True
+    assert module.transaction_permission(later) is False
+    assert receipt.name in module.transaction_query_conditions()
+    assert later.name not in module.transaction_query_conditions()
+
+
 def test_pc_clearance_journal_access_is_receipt_scoped_and_create_is_endpoint_only(app):
     module, fake, receipt, context = app
-    fake.get_all = lambda *args, **kwargs: [Record(employee_name=receipt.employee_name),
-                                            Record(employee_name="966500000000")]
+    fake.get_all = lambda *args, **kwargs: [receipt, Record(name="OTHER", employee_name="966500000000")]
     condition = module.journal_entry_query_conditions()
-    assert "custom_pc_receipt" in condition and "966598366060" in condition
-    assert "966500000000" not in condition
-    fake.db.get_value = lambda doctype, name, field: (
-        receipt.employee_name if doctype == "SIG PC Transaction" and name == receipt.name else None)
+    assert "custom_pc_receipt" in condition and receipt.name in condition
+    assert "OTHER" not in condition
+    fake.db.get_value = lambda doctype, name, fields, as_dict: (
+        receipt if doctype == "SIG PC Transaction" and name == receipt.name else None)
     linked = Record(custom_pc_receipt=receipt.name)
     assert module.journal_entry_permission(linked, ptype="read") is True
     assert module.journal_entry_permission(Record(custom_pc_receipt="OTHER"), ptype="read") is False
@@ -631,7 +644,7 @@ def test_journal_viewer_and_auditor_read_remains_broad(app, role):
 def test_frappe_keyword_filter_preserves_ptype_for_both_hooks(app):
     import inspect
     module, fake, receipt, _ = app
-    fake.db.get_value = lambda doctype, name, field: receipt.employee_name if name == receipt.name else None
+    fake.db.get_value = lambda doctype, name, fields, as_dict: receipt if name == receipt.name else None
     def frappe_call(method, **kwargs):
         accepted = inspect.signature(method).parameters
         return method(**{key: value for key, value in kwargs.items() if key in accepted})

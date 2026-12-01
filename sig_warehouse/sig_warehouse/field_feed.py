@@ -18,6 +18,7 @@ import frappe
 from sig_warehouse.sig_warehouse.project_family import resolve_project_family, normalize_family
 
 from sig_warehouse.sig_warehouse import field_sessions as fs
+from sig_warehouse.sig_warehouse.employee_phones import load_directory
 
 BACKFILL_FROM = "2026-09-12"           # first run backfills from here (ERP visits end 2026-09-13 09:15)
 ERP_LAST_VISIT = "2026-09-13 09:15:33"  # sessions starting at/before this already exist in ERP (E0 restore)
@@ -36,19 +37,11 @@ def _now():
     return datetime.now(timezone.utc).astimezone(RIYADH).replace(tzinfo=None)
 
 
-def _employee_by_phone():
-    out = {}
-    for e in frappe.get_all("Employee", fields=["name", "cell_number"]):
-        digits = "".join(c for c in str(e.cell_number or "") if c.isdigit())[-9:]
-        if digits:
-            out[digits] = e.name
-    # Manual overrides (site_visits.assign_person) take precedence over the automatic match -
-    # a PM's correction must stick even if the number never gets added to the Employee record.
-    for m in frappe.get_all("SIG Field Reporter Map", fields=["reporter_phone", "employee"]):
-        digits = "".join(c for c in str(m.reporter_phone or "") if c.isdigit())[-9:]
-        if digits:
-            out[digits] = m.employee
-    return out
+def _visit_reporter(directory):
+    def resolve(phone, when):
+        employee = directory.resolve(phone, "visits", when)
+        return employee.name if employee else None
+    return resolve
 
 
 def _store_messages(rows):
@@ -81,17 +74,20 @@ def _load_window(since):
     return out
 
 
-def _upsert_sessions(sessions, trusted_from, sites, emp_by_phone, *, correct_posted=False):
+def _upsert_sessions(sessions, trusted_from, sites, directory, *, correct_posted=False):
     n = 0
     for s in sessions:
         if fs.fmt(s["start_at"]) < trusted_from:
             continue
         diags = list(s["diagnostics"])
-        emp = emp_by_phone.get(s["reporter"][-9:])
-        if not emp:
+        matches = directory.matches(s["reporter"], "visits", s["start_at"])
+        emp = matches[0].name if len(matches) == 1 else None
+        if len(matches) > 1:
+            diags.append("AMBIGUOUS_EMPLOYEE_PHONE")
+        elif not emp:
             diags.append("NO_EMPLOYEE_FOR_PHONE")
         started = fs.fmt(s["start_at"])
-        if "UNRESOLVED_SITE" in diags:
+        if "UNRESOLVED_SITE" in diags or "AMBIGUOUS_EMPLOYEE_PHONE" in diags:
             disposition = "REVIEW"
         elif started <= ERP_LAST_VISIT and s["status"] != "OPEN":
             disposition = "IN_ERP_WINDOW"
@@ -131,13 +127,37 @@ def _upsert_sessions(sessions, trusted_from, sites, emp_by_phone, *, correct_pos
     return n
 
 
+def _record_assembly_exceptions(exceptions, trusted_from):
+    for event in exceptions:
+        if event["at"] < trusted_from:
+            continue
+        if frappe.db.exists("SIG Field Message", event["msg_key"]):
+            frappe.db.set_value("SIG Field Message", event["msg_key"], "diagnostic", event["code"],
+                                update_modified=False)
+        if event["code"] == "DUPLICATE_START_OTHER_PHONE":
+            # The old phone-based assembler may already have created another
+            # session for this Start. Hold only unposted, uncorrected rows.
+            for row in frappe.get_all("SIG Field Session", filters={
+                "start_msg": event["msg_key"], "posted": 0,
+                "disposition": ["in", ["PENDING", "REVIEW"]],
+            }, fields=["name", "corrected_by", "diagnostics"], limit_page_length=0):
+                if row.corrected_by:
+                    continue
+                diags = set(filter(None, (row.diagnostics or "").split(",")))
+                diags.add(event["code"])
+                frappe.db.set_value("SIG Field Session", row.name,
+                                    {"disposition": "REVIEW", "diagnostics": ",".join(sorted(diags))},
+                                    update_modified=False)
+
+
 def _correct_estimated_visit(session_name, values):
     """Apply a trusted End to a posted estimate without creating another event."""
     session = frappe.get_doc("SIG Field Session", session_name, for_update=True)
     if (session.corrected_by or not session.posted or session.status != "AUTO_CLOSED"
             or not session.visit or not values["end_msg"] or not values["end_at"]
             or str(session.start_at)[:19] != values["start_at"]
-            or session.site_key != values["site_key"] or session.reporter != values["reporter"]):
+            or session.site_key != values["site_key"] or session.reporter != values["reporter"]
+            or session.employee != values["employee"]):
         return False
     if not frappe.db.exists("SIG Field Visit", session.visit):
         return False
@@ -462,14 +482,13 @@ def run_feed(rebuild=False):
         window_start = "2000-01-01 00:00:00" if full else fs.fmt(ref - timedelta(hours=WINDOW_HOURS))
         trusted_from = "2000-01-01 00:00:00" if full else fs.fmt(ref - timedelta(hours=WINDOW_HOURS - 24))
         window = _load_window(window_start)
+        directory = load_directory()
         sessions, exceptions = fs.assemble(
             window, ref, known_sites=sites,
-            reparse_from=fs.fmt(ref - timedelta(hours=WINDOW_HOURS)))
-        touched = _upsert_sessions(sessions, trusted_from, sites, _employee_by_phone(),
+            reparse_from=fs.fmt(ref - timedelta(hours=WINDOW_HOURS)), resolve_reporter=_visit_reporter(directory))
+        touched = _upsert_sessions(sessions, trusted_from, sites, directory,
                                     correct_posted=mode == "Live" and caught_up)
-        for e in exceptions:
-            if e["at"] >= trusted_from and frappe.db.exists("SIG Field Message", e["msg_key"]):
-                frappe.db.set_value("SIG Field Message", e["msg_key"], "diagnostic", e["code"], update_modified=False)
+        _record_assembly_exceptions(exceptions, trusted_from)
 
         posted = {"posted": 0, "failed": 0, "sites_created": 0, "unallocated": 0, "skipped": 0}
         if mode == "Live" and caught_up:
@@ -543,7 +562,8 @@ def sig_field_feed_import_capex2(since="", dry_run=1):
             message = fs.parse_row(row[:5])
             if message and message["kind"] in ("START", "END", "MEDIA"):
                 messages.append(message)
-    sessions, exceptions = fs.assemble(messages, now)
+    directory = load_directory()
+    sessions, exceptions = fs.assemble(messages, now, resolve_reporter=_visit_reporter(directory))
     current = [session for session in sessions if fs.fmt(session["start_at"]) >= trusted_from]
     result = {"since": trusted_from, "source_rows": len(raw), "messages": len(messages),
               "sessions": [{"site": session["site"], "status": session["status"],
@@ -554,7 +574,8 @@ def sig_field_feed_import_capex2(since="", dry_run=1):
         return {"result": "preview", **result}
     stored, _last = _store_messages(messages)
     sites = set(frappe.get_all("SIG Site", pluck="name", limit_page_length=0))
-    touched = _upsert_sessions(sessions, trusted_from, sites, _employee_by_phone())
+    touched = _upsert_sessions(sessions, trusted_from, sites, directory)
+    _record_assembly_exceptions(exceptions, trusted_from)
     frappe.db.commit()
     return {"result": "imported", "stored": stored, "touched": touched,
             "posting": "normal live feed; no forced historical visits", **result}

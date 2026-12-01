@@ -1,0 +1,17 @@
+{
+ "doctype": "DocType",
+ "name": "SIG Employee Inbound Phone",
+ "module": "SIG HR",
+ "istable": 1,
+ "field_order": ["phone", "for_petty_cash", "for_field_visits", "for_attendance", "valid_from", "valid_through"],
+ "fields": [
+  {"fieldname": "phone", "fieldtype": "Data", "label": "Phone Number", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "for_petty_cash", "fieldtype": "Check", "label": "Petty Cash", "in_list_view": 1, "default": "0"},
+  {"fieldname": "for_field_visits", "fieldtype": "Check", "label": "Field Visits", "in_list_view": 1, "default": "0"},
+  {"fieldname": "for_attendance", "fieldtype": "Check", "label": "Attendance", "in_list_view": 1, "default": "0"},
+  {"fieldname": "valid_from", "fieldtype": "Date", "label": "First Valid Day"},
+  {"fieldname": "valid_through", "fieldtype": "Date", "label": "Last Valid Day"}
+ ],
+ "permissions": [],
+ "track_changes": 1
+}

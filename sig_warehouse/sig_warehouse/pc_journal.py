@@ -11,7 +11,8 @@ from frappe.utils import get_datetime, now_datetime
 
 from .pc_clearance_rules import CATEGORY_ACCOUNTS, inclusive_vat, journal_lines, legacy_cycle_period, money, request_digest, source_key
 from .pc_archive import archived_media, ensure_archived
-from .pc_review_routing import effective_scopes, load_matrix, phone_index, phone_key
+from .employee_phones import load_directory, phone_key
+from .pc_review_routing import effective_scopes, load_matrix
 from .pc_funding import _cycles, _employee_for_report, cycle_membership
 
 
@@ -51,14 +52,14 @@ def _context(user=None):
         # existing roles and native DocPerms.
         scope_error = str(exc)
     return {"user": user, "roles": roles, "employees": employees,
-            "phones": phone_index(employees), "actor": actor[0] if len(actor) == 1 else None,
+            "phones": load_directory(employees), "actor": actor[0] if len(actor) == 1 else None,
             "scopes": scopes, "matrix": matrix, "scope_error": scope_error}
 
 
-def _resolve(sender, context):
+def _resolve(sender, context, when=None):
     key = phone_key(sender)
     if key:
-        hits = list(context["phones"].get(key, {}).values())
+        hits = context["phones"].matches(key, "pc", when)
     else:
         label = " ".join(str(sender or "").casefold().split())
         hits = [e for e in context["employees"]
@@ -79,7 +80,7 @@ def _authorize(doc, context):
         _deny("You need an authorised petty-cash reviewer role.")
     if context.get("scope_error") and not context["roles"].intersection(FINANCE):
         _deny("Petty-cash reviewer scopes need administrator review before confirmation.")
-    employee = _resolve(doc.employee_name, context)
+    employee = _resolve(doc.employee_name, context, doc.get("transaction_date"))
     if not employee:
         frappe.throw("Sender must match exactly one active ERP Employee before confirmation.")
     if context["actor"] and context["actor"].name == employee.name:
@@ -103,7 +104,7 @@ def _authorize_removal(doc, context):
     if context.get("scope_error") and not context["roles"].intersection(FINANCE):
         _deny("Petty-cash reviewer scopes need administrator review before changing this receipt.")
     doc.check_permission("read")
-    employee = _resolve(doc.employee_name, context)
+    employee = _resolve(doc.employee_name, context, doc.get("transaction_date"))
     if employee and context["actor"] and context["actor"].name == employee.name:
         _deny("Your own receipts require an independent reviewer.")
     if employee and not context["roles"].intersection(FINANCE) and not _in_scope(employee, context):
@@ -111,19 +112,26 @@ def _authorize_removal(doc, context):
     return employee
 
 
+def _scoped_receipt_names(context):
+    if context.get("scope_error") or not context["actor"]:
+        return []
+    rows = frappe.get_all(TRANSACTION, fields=["name", "employee_name", "transaction_date"], limit_page_length=0)
+    return [row.name for row in rows if _in_scope(
+        _resolve(row.employee_name, context, row.transaction_date), context
+    )]
+
+
 def transaction_query_conditions(user=None):
-    """Scope native lists/counts/searches before pagination, using actual sender values."""
+    """Scope native lists/counts/searches by sender ownership on each receipt date."""
     context = _context(user)
     if context["roles"].intersection(FINANCE):
         return ""
     if not context["roles"].intersection(REVIEWERS):
         return "1=0"
-    senders = frappe.get_all(TRANSACTION, fields=["employee_name"],
-                             group_by="employee_name", limit_page_length=0)
-    allowed = [row.employee_name for row in senders if _in_scope(_resolve(row.employee_name, context), context)]
+    allowed = _scoped_receipt_names(context)
     if not allowed:
         return "1=0"
-    return "`tabSIG PC Transaction`.`employee_name` in ({})".format(
+    return "`tabSIG PC Transaction`.`name` in ({})".format(
         ",".join(frappe.db.escape(value) for value in allowed)
     )
 
@@ -136,7 +144,7 @@ def transaction_permission(doc, user=None, ptype=None):
         return False
     if not doc:
         return True
-    if not _in_scope(_resolve(doc.employee_name, context), context):
+    if not _in_scope(_resolve(doc.employee_name, context, doc.get("transaction_date")), context):
         return False
     return True  # native DocPerm remains required
 
@@ -151,16 +159,12 @@ def journal_entry_query_conditions(user=None):
         return ""
     if "SIG PC Clearance" not in roles:
         return ""
-    senders = frappe.get_all(TRANSACTION, fields=["employee_name"],
-                             group_by="employee_name", limit_page_length=0)
-    allowed = [row.employee_name for row in senders
-               if _in_scope(_resolve(row.employee_name, context), context)]
+    allowed = _scoped_receipt_names(context)
     if not allowed:
         return "1=0"
-    sender_sql = ",".join(frappe.db.escape(value) for value in allowed)
-    return ("`tabJournal Entry`.`custom_pc_receipt` in "
-            "(select `tabSIG PC Transaction`.`name` from `tabSIG PC Transaction` "
-            "where `tabSIG PC Transaction`.`employee_name` in (" + sender_sql + "))")
+    return "`tabJournal Entry`.`custom_pc_receipt` in ({})".format(
+        ",".join(frappe.db.escape(value) for value in allowed)
+    )
 
 
 def journal_entry_permission(doc, user=None, ptype=None):
@@ -184,8 +188,8 @@ def journal_entry_permission(doc, user=None, ptype=None):
     receipt_name = doc.get("custom_pc_receipt")
     if not receipt_name:
         return False
-    employee_name = frappe.db.get_value(TRANSACTION, receipt_name, "employee_name")
-    if not _in_scope(_resolve(employee_name, context), context):
+    receipt = frappe.db.get_value(TRANSACTION, receipt_name, ["employee_name", "transaction_date"], as_dict=True)
+    if not receipt or not _in_scope(_resolve(receipt.employee_name, context, receipt.transaction_date), context):
         return False
     if ptype == "create":
         allowed_create = getattr(frappe.flags, "sig_pc_journal_create_receipt", None)
@@ -252,14 +256,14 @@ def transaction_status_report(employee=None, from_date=None, to_date=None, cycle
     )
     cycle_map = {}
     for row in rows:
-        resolved = _resolve(row.get("employee_name"), context)
+        resolved = _resolve(row.get("employee_name"), context, row.get("transaction_date"))
         if resolved and resolved.name not in cycle_map:
             cycle_map[resolved.name] = _cycles(resolved, context)
     result = []
     assignments = {item["employee"]: item for item in routing.get("employees", [])}
     review_groups = routing.get("review_groups", {})
     for row in rows:
-        resolved_employee = _resolve(row.get("employee_name"), context)
+        resolved_employee = _resolve(row.get("employee_name"), context, row.get("transaction_date"))
         if employee and (resolved_employee.name if resolved_employee else row.get("employee_name")) != employee:
             continue
         cycle_info = cycle_membership(row, cycle_map.get(resolved_employee.name, []) if resolved_employee else [])
@@ -369,7 +373,10 @@ def archive_recovered_receipt(transaction_id, recovery_evidence, recovery_url=No
         requested_sender = phone_key(capture_sender) if capture_sender else employee_phone
         if not requested_sender:
             frappe.throw('A captured message sender is required.')
-        if requested_sender != employee_phone:
+        # Captured replacements are new messages. Check the number's current
+        # ownership independently of the original receipt's historical date.
+        owner = context["phones"].resolve(requested_sender, "pc", now_datetime())
+        if not owner or owner.name != employee.name:
             allowed = {phone_key(value) for value in (frappe.conf.get('sig_pc_capture_forwarders') or [])}
             if not context['roles'].intersection(FINANCE) or requested_sender not in allowed:
                 _deny('Only Finance may match a configured forwarding number to another Employee.')

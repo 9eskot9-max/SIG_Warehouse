@@ -226,7 +226,7 @@ def ensure_archived(doc, employee, *, commit_state=True, recovery_source_url=Non
     try:
         base, token, cipher = _archive_config()
         if capture_message_id:
-            from .pc_review_routing import phone_key
+            from .employee_phones import phone_key
             raw, mime = _download_capture(capture_message_id, capture_sender or phone_key(employee.cell_number))
         else:
             source_url = recovery_source_url or doc.source_media_url

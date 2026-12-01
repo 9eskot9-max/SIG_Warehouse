@@ -18,10 +18,10 @@ def _routed_pending(matrix, employees):
     pending = frappe.get_all(
         "SIG PC Transaction",
         filters={"closure_status": ["in", ["Draft", "Needs Review"]], "pc_removed": 0},
-        fields=["name", "employee_name"], limit_page_length=0,
+        fields=["name", "employee_name", "transaction_date"], limit_page_length=0,
     )
     for row in pending:
-        route = resolve_sender(row.employee_name, matrix, employees, phones)
+        route = resolve_sender(row.employee_name, matrix, employees, phones, when=row.transaction_date)
         routed.append({"transaction": row.name, "group": route["group"],
                        "employee": route["employee"],
                        "sender_user": route["user_id"],
