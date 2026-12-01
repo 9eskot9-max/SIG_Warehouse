@@ -192,3 +192,14 @@
 .sig-pc-removebox p { margin: 6px 0; color: var(--text-muted); font-size: 12px; }
 .sig-pc-removed-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
 .sig-pc-removed-row small { color: var(--text-muted); }
+
+/* Layout pass, 1 Dec 2026: denser rows and work counts first (see sig-mockup-*.html). */
+.sig-pc-stats--inline{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.sig-pc-stats--inline .sig-pc-stat{display:inline-flex;align-items:baseline;gap:5px;padding:3px 10px;min-height:0;border-radius:14px}
+.sig-pc-stats--inline .sig-pc-stat strong{font-size:13px}.sig-pc-stats--inline .sig-pc-stat span{font-size:11px}
+.sig-pc-compare{display:grid;grid-template-columns:repeat(var(--n),minmax(240px,1fr));gap:14px;overflow-x:auto}
+.sig-pc-compare section{border:1px solid var(--border-color);border-radius:8px;padding:10px;font-size:12px}
+.sig-pc-compare-img{height:52vh;display:grid;place-items:center;background:#f3f4f6;border-radius:6px;margin-bottom:8px;color:var(--text-muted)}
+.sig-pc-compare-img img{max-width:100%;max-height:52vh;object-fit:contain}
+.sig-pc-compare dl{display:grid;grid-template-columns:150px 1fr;gap:3px 8px;margin:0 0 8px}.sig-pc-compare dt{color:var(--text-muted);font-weight:500}.sig-pc-compare dd{margin:0}
+.sig-pc-same{font-size:10px;background:#fff1e7;color:#a45200;border-radius:4px;padding:0 4px}.sig-pc-compare-note{color:var(--text-muted);font-size:12px;margin:0 0 10px}

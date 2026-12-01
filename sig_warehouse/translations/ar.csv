@@ -915,3 +915,68 @@ This bank hint already has a counterparty. Choose its existing party or review t
 This bank hint belongs to a different or inactive counterparty; review the conflict before routing.,معرّف البنك مرتبط بطرف مقابل مختلف أو غير نشط. راجع التعارض قبل التوجيه.
 This bank counterparty already has a different ERP party of this type. Correct the counterparty mapping before routing this movement.,هذا الطرف المقابل مرتبط بالفعل بطرف آخر من النوع نفسه في النظام. صحّح الربط قبل توجيه الحركة.
 Choose an unlinked outgoing movement for this Employee purpose.,اختر حركة صادرة غير مرتبطة لهذا الغرض الخاص بالموظف.
+The receipt you were viewing is no longer in this list. Check the receipt now shown.,الإيصال الذي كنت تعرضه لم يعد في هذه القائمة. تحقق من الإيصال المعروض الآن.
+dd an update for this site…,أضف تحديثًا لهذا الموقع…
+All projects,كل المشاريع
+As-blt,كما نُفّذ
+Compare before confirming. Matching details do not establish a duplicate.,قارن قبل التأكيد. تطابق التفاصيل لا يثبت التكرار.
+Compare possible duplicates,مقارنة الإيصالات المحتمل تكرارها
+Compare side by side,مقارنة جنبًا إلى جنب
+Counts are unavailable right now.,الأعداد غير متاحة حاليًا.
+Current work,العمل الحالي
+EVIDENCE HISTORY,سجل الأدلة
+Fields marked Same match on every receipt. Matching details do not establish a duplicate.,الحقول المعلَّمة «متطابق» متطابقة في كل الإيصالات. تطابق التفاصيل لا يثبت التكرار.
+Follow-up due,متابعة مستحقة
+H/O,التسليم
+Loading receipt…,جارٍ تحميل الإيصال…
+Next follow-up,المتابعة التالية
+No cycles match these filters.,لا توجد دورات مطابقة لهذه المرشحات.
+No evidence events returned.,لا توجد أحداث أدلة.
+No human updates yet. Add the first update below.,لا توجد تحديثات بعد. أضف أول تحديث أدناه.
+No open ToDo,لا توجد مهمة مفتوحة
+Not covered in any warehouse,غير متوفر في أي مستودع
+Nothing waiting.,لا يوجد ما ينتظر.
+Open Ops KPIs,مؤشرات العمليات
+Possible duplicate,تكرار محتمل
+Project Progress,تقدم المشاريع
+Receipt on screen,الإيصال المعروض
+Receipt preview unavailable — use Open record,معاينة الإيصال غير متاحة — افتح السجل
+Records that need a finance decision. Open a count to work its list.,سجلات تحتاج قرارًا ماليًا. افتح العدد للعمل على قائمته.
+Reported blockers,العوائق المبلغ عنها
+"Same sender, date and amount",نفس المرسل والتاريخ والمبلغ
+Same source link,نفس رابط المصدر
+"Search site, PO or WO",ابحث بالموقع أو أمر الشراء أو أمر العمل
+Select a row to see updates and evidence.,اختر صفًا لعرض التحديثات والأدلة.
+Short of stock,نقص في المخزون
+Showing the first {0} of {1} cycles. Narrow by project or search to see the rest.,يعرض أول {0} من {1} دورة. صفِّ بالمشروع أو البحث لعرض البقية.
+Site / project,الموقع / المشروع
+Site or reference,الموقع أو المرجع
+Stock reconciliation — controlled,مطابقة المخزون — مضبوطة
+"Tawal customer review, payment processing, supplier exposure, and draft journals.",مراجعة عميل توال ومعالجة المدفوعات وأرصدة الموردين والقيود المسودة.
+Update added,تمت إضافة التحديث
+WO / PO reference available in record,مرجع أمر العمل / الشراء متاح في السجل
+WO is hidden: this scope is unambiguous,أمر العمل مخفي: هذا النطاق واضح
+Waiting for finance,بانتظار المالية
+Waiting for the warehouse,بانتظار المستودع
+Warr.,الضمان
+Write an update first.,اكتب تحديثًا أولًا.
+follow-ups due,متابعات مستحقة
+not recorded,غير مسجل
+Supplier VAT number,الرقم الضريبي للمورد
+Plan document,مستند الخطة
+Handover document,مستند التسليم
+As-built BOQ,جدول الكميات كما نُفّذ
+Requests not issued,طلبات لم تُصرف
+Partly issued,صُرفت جزئيًا
+Returns to declare,مرتجعات بانتظار التصريح
+Receipts missing prices,استلامات بلا أسعار
+Draft stock entries,قيود مخزون مسودة
+New intakes,استلامات جديدة
+Material requests with nothing issued yet.,طلبات مواد لم يُصرف منها شيء بعد.
+Open requests no warehouse can cover.,طلبات مفتوحة لا يغطيها أي مستودع.
+Requests with lines still open.,طلبات ما زالت بها بنود مفتوحة.
+Issued requests waiting for a return declaration.,طلبات مصروفة بانتظار التصريح بالمرتجع.
+Draft Purchase Receipts with item rates to complete.,إيصالات استلام مسودة تحتاج إكمال أسعار الأصناف.
+Stock Entries saved but not submitted.,قيود مخزون محفوظة ولم تُعتمد.
+Warehouse intakes not yet processed.,استلامات مستودع لم تُعالج بعد.
+Any availability,أي توفر

@@ -9,6 +9,9 @@ import frappe
 from sig_warehouse.sig_warehouse.cycle_rules import derive_cycle_state
 
 
+ROW_LIMIT = 1500  # rows sent to the page; the page shows "first N of total" when a view is larger
+
+
 def text_value(value):
     return str(value or '').strip()
 
@@ -132,6 +135,20 @@ def get_progress(project='', view='current', search=''):
         where.append("(LOWER(IFNULL(sc.site_key, '')) LIKE %s OR LOWER(IFNULL(sc.project, '')) LIKE %s "
                      "OR LOWER(IFNULL(sc.po, '')) LIKE %s OR LOWER(IFNULL(sc.wo, '')) LIKE %s)")
         values.extend([like, like, like, like])
+    # Filter by view in SQL so the row limit never hides open cycles (1 Dec 2026: 675 open, old limit 500 incl. closed).
+    if view == 'history':
+        where.append("IFNULL(sc.terminal, 0) = 1")
+    else:
+        where.append("IFNULL(sc.terminal, 0) = 0")
+    if view == 'followup':
+        where.append("EXISTS (SELECT 1 FROM `tabToDo` t WHERE t.reference_type = 'SIG Site Cycle' "
+                     "AND t.reference_name = sc.name AND t.status NOT IN ('Closed', 'Cancelled'))")
+    elif view == 'blockers':
+        where.append("IFNULL(sc.delay_reason, '') <> ''")
+    elif view == 'review':
+        where.append("(IFNULL(sc.resolution_state, '') = 'AMBIGUOUS' OR IFNULL(sc.cycle_flags, '') LIKE %s)")
+        values.append('%AMBIGUOUS%')
+    total = frappe.db.sql("SELECT COUNT(*) FROM `tabSIG Site Cycle` sc WHERE " + ' AND '.join(where), tuple(values))[0][0]
     rows = frappe.db.sql(
         "SELECT sc.name, sc.site_key, sc.site, sc.project, sc.po, sc.wo, sc.scope_id, "
         "sc.stage, sc.terminal, sc.closed_on, sc.gross_value, sc.mapping_at, sc.boq_at, "
@@ -141,7 +158,7 @@ def get_progress(project='', view='current', search=''):
         "sc.last_event_at, sc.last_event_code, sc.stage_anchor_at, sc.stage_due_on, "
         "sc.delay_reason, sc.delay_note, sc.cycle_flags, sc.resolution_state "
         "FROM `tabSIG Site Cycle` sc WHERE " + ' AND '.join(where) +
-        " ORDER BY sc.terminal ASC, sc.stage_due_on ASC, sc.last_event_at DESC, sc.site_key ASC LIMIT 500",
+        " ORDER BY sc.stage_due_on ASC, sc.last_event_at DESC, sc.site_key ASC LIMIT %d" % ROW_LIMIT,
         tuple(values), as_dict=True,
     )
     names = [text_value(row.name) for row in rows]
@@ -170,16 +187,6 @@ def get_progress(project='', view='current', search=''):
             'comments': comments.get(name) or [], 'comment_count': len(comments.get(name) or []),
             'latest_comment': latest,
         }
-        if view == 'history' and not record['terminal']:
-            continue
-        if view != 'history' and view != 'current' and record['terminal']:
-            continue
-        if view == 'followup' and not record['todo']:
-            continue
-        if view == 'blockers' and not record['delay_reason']:
-            continue
-        if view == 'review' and record['resolution_state'] != 'AMBIGUOUS' and 'AMBIGUOUS' not in record['cycle_flags']:
-            continue
         result.append(record)
     due = 0
     blockers = 0
@@ -195,6 +202,7 @@ def get_progress(project='', view='current', search=''):
         if item.get('site') and item['site'] not in sites:
             sites.append(item['site'])
     return {'result': 'ok', 'rows': result, 'projects': project_options(),
+            'total': total, 'truncated': total > len(result),
             'summary': {'scopes': len(result), 'sites': len(sites), 'due': due,
                         'blockers': blockers, 'reviews': reviews}}
 

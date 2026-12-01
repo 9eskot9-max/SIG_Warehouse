@@ -1,0 +1,23 @@
+// Returning to the page must not double-load during the first load, but must retry after a failed one.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, '../sig_accounting/page/pc_invoice_review/pc_invoice_review.js'), 'utf8').replace(/\r\n/g, '\n');
+const start = source.indexOf("    frappe.pages['pc-invoice-review'].on_page_show");
+const handler = source.slice(start, source.indexOf('    if (!REVIEWERS.some', start));
+let loads = 0;
+const S = {loading: true, loadedAt: 0};
+const page = {};
+const context = {S, load() { loads++; }, loadMetrics() {}, frappe: {pages: {'pc-invoice-review': page}, model: {can_read: () => true}}};
+vm.createContext(context);
+vm.runInContext(handler, context);
+page.on_page_show();
+assert.equal(loads, 0, 'no second load while the first is running');
+S.loading = false;
+page.on_page_show();
+assert.equal(loads, 1, 'a failed first load is retried');
+S.loadedAt = Date.now();
+page.on_page_show();
+assert.equal(loads, 1, 'a fresh queue is not reloaded');
+console.log('PC Review page-show reload PASS');

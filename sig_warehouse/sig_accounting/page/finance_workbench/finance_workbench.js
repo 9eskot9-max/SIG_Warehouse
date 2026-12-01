@@ -206,7 +206,7 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
                     data-draft-journal-filter="${item.draftJournalFilter ? '1' : '0'}">
             <span class="sig-finance-card-top">${icon}</span>
             <span class="sig-finance-card-title">${frappe.utils.escape_html(item.title)}</span>
-            ${item.metric ? `<span class="sig-finance-metric" data-metric-key="${frappe.utils.escape_html(item.metric.key)}">â€”</span>` : ''}${detail}
+            ${item.metric ? `<span class="sig-finance-metric" data-metric-key="${frappe.utils.escape_html(item.metric.key)}">—</span>` : ''}${detail}
         </button>`;
     }
 
@@ -220,20 +220,26 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
         </section>`;
     }
 
+    // Counts that mean work is waiting. Monthly totals, and supplier invoices (legacy import only since Sep 2026), stay in their section.
+    const informational = ['tawal-posted-receipts', 'snb-submitted-month', 'open-supplier-invoices'];
+    const waiting = [...tawalAndOperations, ...specialist].filter((item) => item.metric && !informational.includes(item.metric.key));
+    const notWaiting = (items) => items.filter((item) => !waiting.includes(item));
+
     root.html(`<header class="sig-finance-header">
             <div><div class="sig-finance-eyebrow">${__('Accounts')}</div>
                 <h1>${__('Finance workbench')}</h1>
                 <p>${__('Daily finance work, backed by ERPNext records and accounting controls.')}</p>
             </div><span class="sig-finance-header-mark" aria-hidden="true"><i class="fa fa-line-chart"></i></span>
         </header>
+        ${section(__('Waiting for finance'), __('Records that need a finance decision. Open a count to work its list.'), waiting)}
         ${section(__('Daily finance work'), __('Open the source documents used for customer, supplier, payment, and journal work.'), daily, false)}
         ${section(__('Financial control'), __('Core statements and ledger traceability. Each report keeps its own filters.'), control)}
         ${section(__('Sales and collections'), __('Customer billing and receivable review, including the Tawal customer lane.'), collections)}
         ${section(__('Purchasing and payables'), __('Supplier invoice review after the Purchase Order and receipt handoff.'), payables)}
         ${section(__('Purchasing documents'), __('Open purchase orders and quotations.'), purchasingDocuments, false)}
-        ${section(__('Operational follow-up and positions'), __('Tawal customer review, payment processing, supplier exposure, and draft journals.'), tawalAndOperations)}
+        ${section(__('Operational follow-up and positions'), __('Tawal customer review, payment processing, supplier exposure, and draft journals.'), notWaiting(tawalAndOperations))}
         ${section(__('Reconciliation and evidence'), __('Review source evidence before matching, approval, or posting.'), review)}
-        ${section(__('Specialist finance lanes'), __('Separate controlled workspaces for petty cash and tax-compliance evidence.'), specialist)}
+        ${section(__('Specialist finance lanes'), __('Separate controlled workspaces for petty cash and tax-compliance evidence.'), notWaiting(specialist))}
         ${section(__('Reference and setup'), __('Use less-frequent finance masters and reporting references.'), references)}
         <p class="sig-finance-footnote">${__('This page is navigation only. It does not create or post accounting entries; document, workflow, and report permissions remain enforced by ERPNext.')}</p>`);
 
@@ -306,10 +312,10 @@ frappe.pages['finance-workbench'].on_page_load = function (wrapper) {
             const value = result == null ? NaN : Number(result);
             const formatted = Number.isFinite(value)
                 ? new Intl.NumberFormat(language.replace('_', '-'), {maximumFractionDigits: 0}).format(value)
-                : 'â€”';
+                : '—';
             root.find(`[data-metric-key="${item.metric.key}"]`).text(formatted);
         }).catch(() => {
-            root.find(`[data-metric-key="${item.metric.key}"]`).text('â€”');
+            root.find(`[data-metric-key="${item.metric.key}"]`).text('—');
         });
     });
 };

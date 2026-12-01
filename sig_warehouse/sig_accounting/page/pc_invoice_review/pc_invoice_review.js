@@ -19,7 +19,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
     const FINANCE = ['System Manager', 'Accounts User', 'Accounts Manager', 'SIG Finance Viewer'];
     const ALL = '__all__';
 
-    const S = {rows: [], senders: {}, filter: 'all', person: null, index: 0, search: '', busy: false, loadedAt: 0};
+    const S = {rows: [], senders: {}, filter: 'all', person: null, index: 0, search: '', busy: false, loading: false, loadedAt: 0};
     let view = {s: 1, x: 0, y: 0, r: 0, mode: null};
     let archiveUrl = null;
 
@@ -89,18 +89,28 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
 
     // ---- data ---------------------------------------------------------------------------------
     async function load() {
+        S.loading = true;
         setCount(__('Loading invoices…'));
         try {
             const tx = await call('sig_warehouse.sig_warehouse.pc_journal.pending_receipts', {});
-            S.rows = tx || [];
-            const senderPhones = [...new Set(S.rows.filter((x) => isPhone(x.employee_name)).map((x) => phoneKey(x.employee_name)))];
-            S.senders = (await call('sig_warehouse.sig_warehouse.pc_sender.resolve_pc_employee_senders', {phone_numbers: JSON.stringify(senderPhones)})) || {};
+            const rows = tx || [];
+            const senderPhones = [...new Set(rows.filter((x) => isPhone(x.employee_name)).map((x) => phoneKey(x.employee_name)))];
+            const senders = (await call('sig_warehouse.sig_warehouse.pc_sender.resolve_pc_employee_senders', {phone_numbers: JSON.stringify(senderPhones)})) || {};
+            // Stay on the same receipt, not the same queue number. Read just before the swap so moves made while loading count.
+            const viewing = (personRows()[S.index] || {}).name;
+            S.rows = rows;
+            S.senders = senders;
             S.loadedAt = Date.now();
             prepare();
+            const at = personRows().findIndex((x) => x.name === viewing);
+            if (at >= 0) S.index = at;
             render();
+            if (viewing && at < 0) frappe.show_alert({message: __('The receipt you were viewing is no longer in this list. Check the receipt now shown.'), indicator: 'orange'});
         } catch (e) {
             setCount(__('Petty cash unavailable'));
             q('.sig-pc-review').innerHTML = `<div class="sig-pc-empty">${esc(e.message || __('Could not load invoices.'))}</div>`;
+        } finally {
+            S.loading = false;
         }
     }
 
@@ -191,7 +201,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
                 <p class="sig-pc-count">${__('Loading invoices…')}</p></div>
             <div class="sig-pc-header-actions">${navButtons()}<button type="button" class="sig-pc-ghost sig-pc-removed-list">${__('Removed transactions')}</button><button type="button" class="sig-pc-ghost sig-pc-refresh"><i class="fa fa-refresh" aria-hidden="true"></i> ${__('Refresh')}</button></div>
         </header>
-        <details class="sig-pc-filter"><summary>${__('Filters')}</summary><section class="sig-pc-stats"></section></details>
+        <section class="sig-pc-stats sig-pc-stats--inline"></section>
         <section class="sig-pc-review"><div class="sig-pc-empty">${__('Loading…')}</div></section>
         <section class="sig-pc-section">
             <div class="sig-pc-section-heading"><h2>${__('Journal Entry status')}</h2><p>${__('Status of confirmed receipts and their linked journals.')}</p></div>
@@ -323,7 +333,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
     function card(x, total) {
         const selected = catOf(x);
         const options = CATEGORIES.map((c) => `<option value="${esc(c)}"${selected === c ? ' selected' : ''}>${esc(c)}</option>`).join('');
-        const dup = x._dup ? `<details class="sig-pc-dupwarn"><summary><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> ${__('Possible duplicate')} · ${x._dup.kind === 'image' ? __('Same source link') : __('Same sender, date and amount')}</summary><p>${__('Compare before confirming. Matching details do not establish a duplicate.')}</p><ul>${x._dup.others.map((other) => `<li><a href="#" data-route="${esc(JSON.stringify(['Form', 'SIG PC Transaction', other.name]))}">${esc(label(other.employee_name))} · ${esc(fmtDate(other.transaction_date))} · ${esc(groupedMoney(other.amount))} SAR</a></li>`).join('')}</ul></details>` : '';
+        const dup = x._dup ? `<details class="sig-pc-dupwarn" open><summary><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> ${__('Possible duplicate')} · ${x._dup.kind === 'image' ? __('Same source link') : __('Same sender, date and amount')}</summary><p>${__('Compare before confirming. Matching details do not establish a duplicate.')}</p><ul>${x._dup.others.map((other) => `<li><a href="#" data-route="${esc(JSON.stringify(['Form', 'SIG PC Transaction', other.name]))}">${esc(label(other.employee_name))} · ${esc(fmtDate(other.transaction_date))} · ${esc(groupedMoney(other.amount))} SAR</a></li>`).join('')}</ul><button type="button" class="btn btn-default btn-xs sig-pc-compare">${__('Compare side by side')}</button></details>` : '';
         return `<article class="sig-pc-card-review" data-name="${esc(x.name)}"><div class="sig-pc-photo-wrap"><div class="sig-pc-nav"><button type="button" class="btn btn-default btn-sm" data-prev ${S.index === 0 ? 'disabled' : ''} aria-label="${__('Previous')}">←</button><span>${S.index + 1} / ${total}</span><button type="button" class="btn btn-default btn-sm" data-next ${S.index === total - 1 ? 'disabled' : ''} aria-label="${__('Next')}">→</button><button type="button" class="btn btn-default btn-sm sig-pc-pdf-switch">${__('Open in PDF viewer')}</button></div><div class="sig-pc-photo">${x.archive_status === 'Archived' ? `<div class="sig-pc-no-photo">${__('Loading archived receipt…')}</div>` : viewer(x.source_media_url)}</div></div><div class="sig-pc-side">
             <div class="sig-pc-title">${__('Receipt details')}</div>
             ${dup}
@@ -374,8 +384,44 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
         });
     };
 
+    // Possible duplicates: show every candidate's receipt and key fields together, without leaving the queue.
+    function compareDuplicates(x) {
+        const items = [x, ...x._dup.others];
+        const fields = [['Sender', (r) => label(r.employee_name)], ['Date', (r) => fmtDate(r.transaction_date)], ['Amount', (r) => `${groupedMoney(r.amount)} SAR`],
+            ['Merchant', (r) => r.merchant], ['Invoice number', (r) => r.invoice_number], ['Supplier VAT number', (r) => r.supplier_vat_number],
+            ['Category', (r) => r.transaction_category], ['Notes', (r) => r.details]];
+        // Blank or placeholder values (".", "-") are not evidence of a match.
+        const same = (get) => /[\p{L}\p{N}]/u.test(String(get(x) || '')) && new Set(items.map((r) => String(get(r) || '').trim())).size === 1;
+        const dialog = new frappe.ui.Dialog({title: __('Compare possible duplicates'), size: 'extra-large', fields: [{fieldname: 'body', fieldtype: 'HTML'}]});
+        const box = dialog.fields_dict.body.$wrapper[0];
+        box.innerHTML = `<p class="sig-pc-compare-note">${__('Fields marked Same match on every receipt. Matching details do not establish a duplicate.')}</p><div class="sig-pc-compare" style="--n:${items.length}">${items.map((r, i) => `<section>
+            <div class="sig-pc-compare-img" data-i="${i}">${__('Loading receipt…')}</div>
+            <dl>${fields.map(([name, get]) => `<dt>${__(name)}${same(get) ? ` <span class="sig-pc-same">${__('Same')}</span>` : ''}</dt><dd>${esc(get(r) || '—')}</dd>`).join('')}</dl>
+            ${i ? `<a href="#" data-open="${esc(r.name)}">${__('Open record')}</a>` : `<strong>${__('Receipt on screen')}</strong>`}</section>`).join('')}</div>`;
+        const urls = [];
+        dialog.onhide = () => urls.forEach((u) => URL.revokeObjectURL(u));
+        dialog.show();
+        items.forEach(async (r, i) => {
+            const slot = box.querySelector(`[data-i="${i}"]`);
+            try {
+                let url = r.source_media_url, mime = '';
+                if (r.archive_status === 'Archived') {
+                    const m = await call('sig_warehouse.sig_warehouse.pc_journal.archived_receipt_media', {transaction_id: r.name});
+                    if (!m || !['image/jpeg', 'image/png', 'application/pdf'].includes(m.mime_type) || !/^[A-Za-z0-9+/=]+$/.test(m.data || '')) throw new Error('invalid');
+                    const bytes = Uint8Array.from(atob(m.data), (ch) => ch.charCodeAt(0));
+                    url = URL.createObjectURL(new Blob([bytes], {type: m.mime_type}));
+                    urls.push(url);
+                    mime = m.mime_type;
+                }
+                slot.innerHTML = mime === 'application/pdf' ? `<iframe src="${esc(url)}" title="${esc(__('Receipt'))}"></iframe>` : `<img src="${esc(url)}" alt="${esc(__('Receipt'))}">`;
+            } catch (e) { slot.textContent = __('Receipt preview unavailable — use Open record'); }
+        });
+        box.querySelectorAll('[data-open]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); dialog.hide(); frappe.set_route('Form', 'SIG PC Transaction', a.dataset.open); }));
+    }
+
     function wireCard(x) {
         const c = q('.sig-pc-card-review');
+        c.querySelector('.sig-pc-compare')?.addEventListener('click', () => compareDuplicates(x));
         c.addEventListener('input', () => refreshVat(c));
         c.addEventListener('change', () => refreshVat(c));
         c.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); confirmTx(x, c); } });
@@ -638,7 +684,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
     // Reload when the page is shown again (e.g. after finance submitted drafts), at most every 30 s.
     frappe.pages['pc-invoice-review'].on_page_show = function () {
         if (!frappe.model.can_read('SIG PC Transaction')) return;
-        if (Date.now() - S.loadedAt > 30000) { load(); loadMetrics(); }
+        if (!S.loading && Date.now() - S.loadedAt > 30000) { load(); loadMetrics(); }
     };
 
     if (!REVIEWERS.some((r) => frappe.user.has_role(r)) || !frappe.model.can_read('SIG PC Transaction')) {

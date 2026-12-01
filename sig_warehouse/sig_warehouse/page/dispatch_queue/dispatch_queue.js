@@ -29,6 +29,7 @@
 
 frappe.pages['dispatch-queue'].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({parent: wrapper, title: __('Dispatch Queue'), single_column: true});
+    $(wrapper).find('.page-head').hide();  // the page header below already carries the title
     const root = $('<main class="sig-dq-page"></main>').appendTo(page.main);
     const API = 'sig_warehouse.sig_warehouse.dispatch_queue.';
     const PAGE_SIZE = 50;
@@ -73,7 +74,7 @@ frappe.pages['dispatch-queue'].on_page_load = function (wrapper) {
               <label class="sig-dq-search">${__('Find a request')}<input class="form-control" placeholder="${__('MIR #, MR ID, site, PO or project')}"></label>
               <label>${__('Project')}<select class="form-control sig-dq-project"></select></label>
               <label>${__('Availability')}<select class="form-control sig-dq-avail">
-                <option value="">${__('Any')}</option><option value="green">${__('Covered here')}</option>
+                <option value="">${__('Any availability')}</option><option value="green">${__('Covered here')}</option>
                 <option value="yellow">${__('Covered elsewhere')}</option><option value="red">${__('Short')}</option></select></label>
               <label>${__('Sort')}<select class="form-control sig-dq-sort">
                 <option value="newest">${__('Newest first')}</option><option value="waiting">${__('Oldest waiting first')}</option>
@@ -108,7 +109,11 @@ frappe.pages['dispatch-queue'].on_page_load = function (wrapper) {
             <button type="button" class="btn btn-default btn-xs sig-dq-clear" style="flex-direction:row">${__('All open')}</button></div>` +
             STAGES.filter(([k]) => k !== 'CLOSED' || state.includeClosed).map(([k, label, hint]) =>
                 `<button type="button" data-stage="${k}" class="${state.stage === k ? 'active' : ''}"><strong>${esc(counts[k] == null ? '—' : counts[k])}</strong>
-                 <span>${esc(label)}</span><small>${esc(sub[k] || hint)}</small></button>`).join(''));
+                 <span>${esc(label)}</span><small>${esc(sub[k] || hint)}</small></button>`).join('') +
+            (s.red ? `<button type="button" data-short class="${state.availability === 'red' ? 'active' : ''}"><strong>${esc(s.red)}</strong><span>${__('Short of stock')}</span><small>${__('Not covered in any warehouse')}</small></button>` : ''));
+        root.find('.sig-dq-tiles [data-short]').on('click', function () {
+            state.availability = state.availability === 'red' ? '' : 'red'; root.find('.sig-dq-avail').val(state.availability); state.page = 1; renderTiles(); renderTable();
+        });
         root.find('.sig-dq-tiles [data-stage]').on('click', function () {
             state.stage = state.stage === this.dataset.stage ? '' : this.dataset.stage; state.page = 1; renderTiles(); renderTable();
         });
@@ -197,6 +202,9 @@ frappe.pages['dispatch-queue'].on_page_load = function (wrapper) {
         box.find('.sig-dq-open').on('click', () => frappe.set_route('Form', 'Material Request', r.name));
         box.find('[data-act]').on('click', function () { act(this.dataset.act, r.name); });
     }
+
+    // Coming back from the Material Request form: refresh the selected request, which may have changed there.
+    frappe.pages['dispatch-queue'].on_page_show = () => { if (state.selected) select(state.selected); };
 
     function select(name) {
         state.selected = name; state.detail = null;
