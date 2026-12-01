@@ -92,12 +92,19 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
         setCount(__('Loading invoices…'));
         try {
             const tx = await call('sig_warehouse.sig_warehouse.pc_journal.pending_receipts', {});
-            S.rows = tx || [];
-            const senderPhones = [...new Set(S.rows.filter((x) => isPhone(x.employee_name)).map((x) => phoneKey(x.employee_name)))];
-            S.senders = (await call('sig_warehouse.sig_warehouse.pc_sender.resolve_pc_employee_senders', {phone_numbers: JSON.stringify(senderPhones)})) || {};
+            const rows = tx || [];
+            const senderPhones = [...new Set(rows.filter((x) => isPhone(x.employee_name)).map((x) => phoneKey(x.employee_name)))];
+            const senders = (await call('sig_warehouse.sig_warehouse.pc_sender.resolve_pc_employee_senders', {phone_numbers: JSON.stringify(senderPhones)})) || {};
+            // Stay on the same receipt, not the same queue number. Read just before the swap so moves made while loading count.
+            const viewing = (personRows()[S.index] || {}).name;
+            S.rows = rows;
+            S.senders = senders;
             S.loadedAt = Date.now();
             prepare();
+            const at = personRows().findIndex((x) => x.name === viewing);
+            if (at >= 0) S.index = at;
             render();
+            if (viewing && at < 0) frappe.show_alert({message: __('The receipt you were viewing is no longer in this list. Check the receipt now shown.'), indicator: 'orange'});
         } catch (e) {
             setCount(__('Petty cash unavailable'));
             q('.sig-pc-review').innerHTML = `<div class="sig-pc-empty">${esc(e.message || __('Could not load invoices.'))}</div>`;
