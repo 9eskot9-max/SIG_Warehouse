@@ -31,11 +31,10 @@ def load_matrix():
 def effective_scopes(matrix, employees):
     """Compile reviewer access from the exact same published matrix as task routing.
 
-    Names remain in the current matrix contract, but every referenced identity must
-    resolve uniquely to an active Employee ID before it can authorize a receipt.
+    Employee IDs identify targets. Reviewer names must still resolve uniquely to
+    their configured active Employee IDs before they can authorize a receipt.
     The returned scope is request-local; no second file or stale cache participates.
     """
-    compiled = compile_scopes(matrix)
     by_name = {}
     active_ids = set()
     for employee in employees:
@@ -45,17 +44,6 @@ def effective_scopes(matrix, employees):
         key = " ".join(str(getattr(employee, "employee_name", "") or "").casefold().split())
         if key:
             by_name.setdefault(key, []).append(str(employee.name))
-
-    configured_ids = {str(row.get("employee") or "") for row in matrix.get("employees", [])}
-    missing_targets = configured_ids - active_ids
-    if missing_targets:
-        raise ValueError("PC routing contains missing or inactive Employee IDs: " + ", ".join(sorted(missing_targets)))
-
-    for row in matrix.get("employees", []):
-        key = " ".join(str(row.get("employee_name") or "").casefold().split())
-        hits = by_name.get(key, [])
-        if len(hits) != 1 or hits[0] != str(row.get("employee") or ""):
-            raise ValueError("PC routing identity no longer matches active Employee " + str(row.get("employee") or ""))
 
     for group, definition in matrix.get("review_groups", {}).items():
         for name in definition.get("reviewers", []):
@@ -67,6 +55,11 @@ def effective_scopes(matrix, employees):
                           if " ".join(str(row.get("employee_name") or "").casefold().split()) == key]
             if len(configured) != 1 or str(configured[0].get("employee") or "") != hits[0]:
                 raise ValueError("Reviewer {!r} in group {!r} has a stale Employee ID.".format(name, group))
+    # Preserve the published roster and exclude departed targets at runtime.
+    # Reviewer validation above still rejects missing or ambiguous reviewers.
+    active_matrix = dict(matrix, employees=[row for row in matrix["employees"]
+                                            if str(row.get("employee") or "") in active_ids])
+    compiled = compile_scopes(active_matrix)
     for employee_id, reviewers in compiled["employees"].items():
         if employee_id not in active_ids:
             raise ValueError("PC routing target is not active: " + employee_id)
