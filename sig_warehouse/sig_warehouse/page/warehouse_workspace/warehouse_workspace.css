@@ -145,24 +145,6 @@
 /* Dark theme is intentionally not styled: the ERP is used in light mode only
    (decision 2026-10-07). The palette above is tuned for the light canvas. */
 
-/* Layout pass, 1 Dec 2026: denser rows and work counts first (see sig-mockup-*.html). */
-.sig-wh-home{padding:8px 16px 20px;max-width:none}
-.sig-wh-header{padding:8px 16px;margin-bottom:12px;border-radius:8px}
-.sig-wh-header h1{font-size:18px;margin:0}.sig-wh-header p,.sig-wh-eyebrow,.sig-wh-header-mark{display:none}
-.sig-wh-section{margin-bottom:12px}.sig-wh-section-heading{margin-bottom:6px}
-.sig-wh-section-heading h2{font-size:13px;padding-bottom:4px}.sig-wh-section-heading h2::after{width:28px;height:2px}
-.sig-wh-section-heading p{display:none}
-[class*="sig-wh-"][class$="-grid"],.sig-wh-grid,.sig-wh-grid-compact,.sig-wh-primary-grid,.sig-wh-reference-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.sig-wh-card,.sig-wh-card-compact{min-height:0;display:grid;grid-template-columns:26px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:7px 10px;border-radius:6px}
-.sig-wh-card::after{display:none}
-.sig-wh-card-top{grid-row:1/3;min-height:0;margin:0}
-.sig-wh-icon,.sig-wh-icon svg{width:26px;height:26px;flex-basis:26px}
-.sig-wh-card-title{font-size:12.5px;line-height:1.3}
-.sig-wh-detail,.sig-wh-description{grid-column:2/4;margin:0;font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sig-wh-metric{grid-column:3;grid-row:1;margin:0;font-size:15px}
-.sig-wh-footnote{font-size:10px;padding-top:8px}
-
-.sig-wh-counts .sig-wh-card{background:#fff}.sig-wh-counts .sig-wh-card-top{display:none}
-.sig-wh-counts .sig-wh-card{grid-template-columns:minmax(0,1fr) auto}.sig-wh-counts .sig-wh-description{grid-column:1/3}
-@media (max-width: 900px) { .sig-wh-primary-grid,.sig-wh-reference-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .sig-wh-primary-grid,.sig-wh-reference-grid { grid-template-columns: 1fr; } .sig-wh-detail, .sig-wh-description { white-space: normal; } }
+/* Waiting counts reuse the standard compact card; they have no icon. */
+.sig-wh-counts .sig-wh-card-top { display: none; }
+@media (min-width: 901px) { .sig-wh-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
