@@ -1094,3 +1094,110 @@ Warranty,الضمان,SIG pages
 blockers,عوائق,SIG pages
 review,مراجعة,SIG pages
 updates,تحديثات,SIG pages
+10 completed days,آخر 10 أيام مكتملة
+30 completed days,آخر 30 يومًا مكتملة
+90 completed days,آخر 90 يومًا مكتملة
+2 - Execute,2 - التنفيذ
+All open cycles,كل الدورات المفتوحة
+All project scopes,كل نطاقات المشاريع
+All stages,كل المراحل
+As-Built BOQ,جدول كما نُفّذ
+As-Built BOQ file,ملف جدول الكميات كما نُفّذ
+As-Built QTY,كميات كما نُفّذ
+Average Cycle,متوسط الدورة
+Average stage,متوسط المرحلة
+Click a stage to filter the cycle list.,انقر على مرحلة لتصفية قائمة الدورات.
+Closed,مغلق
+Completed /{0}d,المكتملة /{0} يوم
+Completed cycles /{0}d,الدورات المكتملة /{0} يوم
+Current stage,المرحلة الحالية
+Cycle stage,مرحلة الدورة
+Cycles and closed history,الدورات وسجل المغلق
+Done,تم
+Due,الاستحقاق
+Elapsed,المدة
+Elapsed so far,المدة حتى الآن
+Evidence,الأدلة
+Evidence history,سجل الأدلة
+Evidence history is unavailable for this cycle.,سجل الأدلة غير متاح لهذه الدورة.
+Export Excel,تصدير إلى Excel
+Family,العائلة
+Field Planner,مخطط العمل الميداني
+Find a cycle,ابحث عن دورة
+GCL / FIS,GCL / FIS
+Include closed cycles,تضمين الدورات المغلقة
+Invoice,الفاتورة
+Known Initial-to-completion intervals only; unknown starts are excluded.,الفترات المعروفة من البداية إلى الإكمال فقط؛ ويُستبعد ما لا تُعرف بدايته.
+Loading evidence history…,جارٍ تحميل سجل الأدلة…
+Loading evidence…,جارٍ تحميل الأدلة…
+Loading site cycles…,جارٍ تحميل دورات المواقع…
+Mapping · BOQ,المسح · جدول الكميات
+Material still to reconcile,مواد بانتظار التسوية
+No evidence events recorded.,لا توجد أحداث أدلة مسجلة.
+No material issued,لم تُصرف مواد
+No open cycles match these filters.,لا توجد دورات مفتوحة مطابقة لهذه المرشحات.
+No open stage item projected,لا يوجد بند مرحلة مفتوح متوقع
+No open stage item projected.,لا يوجد بند مرحلة مفتوح متوقع.
+Open,مفتوح
+Open cycle,فتح الدورة
+Open item,بند مفتوح
+Open items,البنود المفتوحة
+Open items close when matching evidence is recorded. Review due flags existing pending work; age alone does not create a task. Historical KPI timing is reconstructed from recorded evidence; averages exclude unknown starts.,تُغلق البنود المفتوحة عند تسجيل الدليل المطابق. تنبيه «مراجعة مستحقة» يشير إلى عمل معلّق قائم؛ والعمر وحده لا يُنشئ مهمة. تُعاد صياغة توقيتات المؤشرات التاريخية من الأدلة المسجلة، وتستثني المتوسطات ما لا تُعرف بدايته.
+Open site cycles across all project scopes.,دورات المواقع المفتوحة في كل نطاقات المشاريع.
+Open stage items,بنود المرحلة المفتوحة
+Page {0} of {1},صفحة {0} من {1}
+Pending cycles,الدورات المعلقة
+Period,الفترة
+Project,المشروع
+Qualifying cycle closures,إغلاقات دورات مؤهلة
+Retry,إعادة المحاولة
+Review due,مراجعة مستحقة
+Select a cycle to see its open items and evidence history.,اختر دورة لعرض بنودها المفتوحة وسجل أدلتها.
+Signal,الإشارة
+Site / WO,الموقع / أمر العمل
+Site Cycles,دورات المواقع
+Site Cycles could not be loaded. Check your ERP access and refresh.,تعذر تحميل دورات المواقع. تحقق من صلاحياتك في النظام ثم حدّث الصفحة.
+Site Cycles is taking too long to load.,تحميل دورات المواقع يستغرق وقتًا طويلًا.
+Site Visits,زيارات المواقع
+"Site, BA, alias or WO",الموقع أو BA أو الاسم المختصر أو أمر العمل
+Stage movement count from accepted evidence.,عدد حركات المرحلة من الأدلة المقبولة.
+Stage timing unavailable,توقيت المرحلة غير متاح
+Status unavailable,الحالة غير متاحة
+TCN · MIR · Visit,TCN · طلب مواد · زيارة
+Tags · As-Built Operational,الملصقات · كما نُفّذ التشغيلي
+The visible cycle list is partial. Refine the source data before treating these counts as complete.,قائمة الدورات الظاهرة جزئية. حسّن بيانات المصدر قبل اعتبار هذه الأعداد كاملة.
+Time in each stage,الوقت في كل مرحلة
+Visit / Implement,الزيارة / التنفيذ
+WO,أمر العمل
+cycles,دورات
+of,من
+reconstructed from recorded evidence,مُعاد بناؤه من الأدلة المسجلة
+{0} overdue,{0} متأخرة
+Execution,تنفيذ
+First visit,زيارة أولى
+"Handover, PAT, rework",تسليم أو PAT أو إعادة عمل
+No TCN in the past week,لا TCN في الأسبوع الماضي
+No type,بلا نوع
+Not attached to work,غير مرتبطة بعمل
+Revisit,زيارة متكررة
+TCN,TCN
+Visit · Pics,الزيارة · الصور
+No open cycle,لا توجد دورة مفتوحة
+By week (TCN start),حسب الأسبوع (بداية TCN)
+"Each approved TCN window, checked against recorded visits: met in the window, visited up to 7 days late, or missed. Measured from evidence; no saved plan needed.",كل نافذة TCN معتمدة مقارنةً بالزيارات المسجلة: تمت ضمن النافذة، أو بتأخر حتى 7 أيام، أو فاتت. تُقاس من الأدلة دون حاجة إلى خطة محفوظة.
+Incident visits use crew time but are not planned stops.,زيارات الحوادث تستهلك وقت الفرق لكنها ليست محطات مخططة.
+Loading TCN commitments…,جارٍ تحميل التزامات TCN…
+TCN commitments,التزامات TCN
+This week: visits by leader,هذا الأسبوع: الزيارات حسب القائد
+Visited windows by leader,النوافذ المزارة حسب القائد
+incident,حوادث
+late,متأخرة
+met,تمت
+missed,فاتت
+since {0},منذ {0}
+still open,ما زالت مفتوحة
+visits,زيارات
+{0} missed windows,{0} نوافذ فاتت
+Evidence,الأدلة,SIG pages
+follow-ups due,متابعات مستحقة,SIG pages
+open,مفتوح,SIG pages
