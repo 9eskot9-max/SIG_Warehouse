@@ -98,8 +98,8 @@ def _prepare_proposal(rows, base_revision, reviewer_groups):
         item = copy.deepcopy(existing.get(employee) or {"employee": employee, "employee_name": people[employee].employee_name, "basis": "People setup"})
         item.update(work_group=row["work_group"], pc_review_group=row["pc_review_group"], additional_review_groups=additional, pc_mode=mode)
         proposed.append(item)
-    if not set(existing).issubset(seen):
-        frappe.throw(_("All existing routing employees must be included."))
+    if not (set(existing) & set(people)).issubset(seen):
+        frappe.throw(_("All existing active routing employees must be included."))
     for group, reviewers in reviewer_groups.items():
         if not isinstance(reviewers, list) or not reviewers or any(not isinstance(n, str) or not n.strip() for n in reviewers):
             frappe.throw(_("Every group needs valid reviewers."))
