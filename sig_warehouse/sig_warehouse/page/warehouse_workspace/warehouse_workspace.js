@@ -165,7 +165,7 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
             route: ['Form', 'SIG AI Prompt Settings', 'SIG AI Prompt Settings']
         },
         {
-            title: __('Stock reconciliation â€” controlled'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><svg x=\"3\" y=\"3\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#386c91\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#386c91\"><path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\" /><path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\" /><path d=\"M7 21h10\" /><path d=\"M12 3v18\" /><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\" /></svg><circle cx=\"36\" cy=\"36\" r=\"9\" fill=\"#386c91\" stroke=\"#fff\" stroke-width=\"2\"/><svg x=\"30.5\" y=\"30.5\" width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#fff\"><rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /><path d=\"M7 11V7a5 5 0 0 1 10 0v4\" /></svg></svg>", variant: 'navy',
+            title: __('Stock reconciliation — controlled'), iconSvg: "<svg viewBox=\"0 0 48 48\" fill=\"none\"><svg x=\"3\" y=\"3\" width=\"36\" height=\"36\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#386c91\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#386c91\"><path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\" /><path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\" /><path d=\"M7 21h10\" /><path d=\"M12 3v18\" /><path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\" /></svg><circle cx=\"36\" cy=\"36\" r=\"9\" fill=\"#386c91\" stroke=\"#fff\" stroke-width=\"2\"/><svg x=\"30.5\" y=\"30.5\" width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" color=\"#fff\"><rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /><path d=\"M7 11V7a5 5 0 0 1 10 0v4\" /></svg></svg>", variant: 'navy',
             description: __('Use for an approved physical-count correction; this is not a routine adjustment shortcut.'),
             doctype: 'Stock Reconciliation',
             permission: 'create',
@@ -269,6 +269,8 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
                 <div class="sig-wh-header-actions"><button type="button" class="btn btn-default sig-wh-native-workspace">${__('Original Warehouse Workspace')}</button>
                     <span class="sig-wh-header-mark" aria-hidden="true"><i class="fa fa-cubes"></i></span></div>
             </header>
+            <section class="sig-wh-section sig-wh-waiting"><div class="sig-wh-section-heading"><div><h2>${__('Waiting for the warehouse')}</h2></div></div>
+                <div class="sig-wh-primary-grid sig-wh-counts">${__('Loading…')}</div></section>
             ${availablePrimary.length ? `<section class="sig-wh-section" aria-labelledby="sig-wh-primary-title">
                 <div class="sig-wh-section-heading"><div><h2 id="sig-wh-primary-title">${__('Start work')}</h2>
                     <p>${__('Choose the task you need to complete.')}</p></div></div>
@@ -288,6 +290,14 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
             if (Array.isArray(route) && route.length) frappe.set_route(...route);
         });
         root.find('.sig-wh-native-workspace').on('click', openOriginalWorkspace);
+        // One read-only call returns every count, each already limited to what this user may read.
+        frappe.call({method: 'sig_warehouse.sig_warehouse.warehouse_workspace.waiting_counts', error: () => root.find('.sig-wh-counts').text(__('Counts are unavailable right now.'))}).then((r) => {
+            const counts = (r.message || []).filter((c) => c.count);
+            root.find('.sig-wh-counts').html(counts.map((c) => `<button type="button" class="sig-wh-card sig-wh-card--${c.variant}" data-route="${frappe.utils.escape_html(JSON.stringify(c.route))}">
+                <span class="sig-wh-card-top"></span><span class="sig-wh-card-title">${frappe.utils.escape_html(__(c.title))}</span>
+                <span class="sig-wh-metric">${frappe.utils.escape_html(c.count)}</span><span class="sig-wh-description">${frappe.utils.escape_html(__(c.description))}</span></button>`).join('') || __('Nothing waiting.'));
+            root.find('.sig-wh-counts .sig-wh-card').on('click', function () { frappe.set_route(...JSON.parse($(this).attr('data-route'))); });
+        });
     }
 
     render();
