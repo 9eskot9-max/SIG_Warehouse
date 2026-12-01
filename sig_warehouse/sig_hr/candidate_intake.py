@@ -17,6 +17,7 @@ from sig_warehouse.sig_hr.candidate_intake_logic import (
     parse_emp_data,
     parse_inbox_payload,
 )
+from sig_warehouse.sig_warehouse.employee_phones import load_directory, phone_key
 
 DOCTYPE = "SIG Candidate Intake"
 MESSAGE_DOCTYPE = "SIG Candidate Intake Message"
@@ -42,6 +43,11 @@ def _phone_collisions(phone, exclude=None, exclude_sender_staging=None):
     for row in frappe.get_all("Employee", fields=["name", "employee_name", "cell_number"], limit_page_length=0):
         if normalize_phone(row.cell_number) == key:
             collisions.append("Employee " + row.name + " (" + (row.employee_name or "") + ")")
+    directory = load_directory()
+    for employee in {entry.employee.name: entry.employee
+                     for entry in directory.entries.get(phone_key(phone), ())}.values():
+        if normalize_phone(employee.cell_number) != key:
+            collisions.append("Employee inbound phone for " + employee.name)
     # Compare known phone-bearing relations, but never auto-link to a match.
     for doctype, candidate_fields in (
         ("User", ("mobile_no",)),

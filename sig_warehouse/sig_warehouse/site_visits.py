@@ -17,6 +17,7 @@ import frappe
 from sig_warehouse.sig_warehouse.project_family import normalize_family, resolve_project_family
 
 from sig_warehouse.sig_warehouse import field_feed, field_sessions as fs
+from sig_warehouse.sig_warehouse.employee_phones import load_directory, phone_key
 
 # stream -> the PM who owns that WhatsApp group (owner decision, 2026-09-22).
 # Generic role-based access for now; this only drives the default saved-view
@@ -552,8 +553,7 @@ def post_to_cycle(session_key, cycle_name):
 
 @frappe.whitelist()
 def assign_person(reporter_phone, employee, reporter_name_seen=''):
-    """Remember a phone -> Employee mapping (used by the feed ahead of the automatic
-    cell_number match) and immediately re-resolve any of that phone's open PENDING/REVIEW
+    """Remember a field-only phone mapping and re-resolve its open PENDING/REVIEW
     sessions so the fix is visible without waiting for the next scheduler tick."""
     _require_pm()
     reporter_phone, employee = text_value(reporter_phone), text_value(employee)
@@ -561,18 +561,35 @@ def assign_person(reporter_phone, employee, reporter_name_seen=''):
         return {'result': 'exception', 'reason': 'reporter_phone and employee required'}
     if not frappe.db.exists('Employee', employee):
         return {'result': 'exception', 'reason': 'UNKNOWN_EMPLOYEE'}
-    if frappe.db.exists('SIG Field Reporter Map', reporter_phone):
-        frappe.db.set_value('SIG Field Reporter Map', reporter_phone,
-                            {'employee': employee, 'assigned_by': frappe.session.user}, update_modified=True)
+    phone = phone_key(reporter_phone)
+    if not phone:
+        return {'result': 'exception', 'reason': 'INVALID_REPORTER_PHONE'}
+    mapping = frappe.db.get_value('SIG Field Reporter Map', {'reporter_phone': phone}, 'name')
+    if not mapping:
+        mapping = frappe.db.get_value('SIG Field Reporter Map', {'reporter_phone': reporter_phone}, 'name')
+    if mapping:
+        doc = frappe.get_doc('SIG Field Reporter Map', mapping)
+        doc.employee = employee
+        doc.assigned_by = frappe.session.user
+        doc.save(ignore_permissions=True)
     else:
-        frappe.get_doc({'doctype': 'SIG Field Reporter Map', 'reporter_phone': reporter_phone, 'employee': employee,
+        frappe.get_doc({'doctype': 'SIG Field Reporter Map', 'reporter_phone': phone, 'employee': employee,
                         'reporter_name_seen': text_value(reporter_name_seen), 'assigned_by': frappe.session.user}
                        ).insert(ignore_permissions=True)
+    directory = load_directory()
     touched = 0
-    for name in frappe.get_all('SIG Field Session', filters={'reporter': reporter_phone, 'posted': 0,
-                                                             'disposition': ['in', ['PENDING', 'REVIEW']]}, pluck='name'):
-        doc = frappe.get_doc('SIG Field Session', name)
-        diags = [d for d in (doc.diagnostics or '').split(',') if d and d != 'NO_EMPLOYEE_FOR_PHONE']
+    pending = frappe.get_all('SIG Field Session', filters={'posted': 0,
+                             'disposition': ['in', ['PENDING', 'REVIEW']]},
+                             fields=['name', 'reporter', 'start_at'], limit_page_length=0)
+    for row in pending:
+        if phone_key(row.reporter) != phone:
+            continue
+        owner = directory.resolve(row.reporter, "visits", row.start_at)
+        if not owner or owner.name != employee:
+            continue
+        doc = frappe.get_doc('SIG Field Session', row.name)
+        diags = [d for d in (doc.diagnostics or '').split(',')
+                 if d and d not in ('NO_EMPLOYEE_FOR_PHONE', 'AMBIGUOUS_EMPLOYEE_PHONE')]
         doc.employee = employee
         doc.diagnostics = ','.join(diags)
         if doc.disposition == 'REVIEW' and not diags:

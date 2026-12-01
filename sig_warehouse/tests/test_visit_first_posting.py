@@ -298,7 +298,7 @@ def test_late_end_updates_the_existing_visit_and_cycle_once():
     feed.frappe.db.exists = lambda doctype, name: docs[doctype].name == name
     feed.frappe.db.set_value = lambda doctype, name, values: vars(docs[doctype]).update(values)
     late_end = dict(start_at=posted.start_at, end_at="2026-11-11 20:30:47", end_msg="M2",
-                    reporter=posted.reporter, site_key=posted.site_key)
+                    reporter=posted.reporter, site_key=posted.site_key, employee=posted.employee)
     assert feed._correct_estimated_visit(posted.name, late_end)
     assert not feed._correct_estimated_visit(posted.name, late_end)
     assert posted.status == visit.status == "COMPLETED"

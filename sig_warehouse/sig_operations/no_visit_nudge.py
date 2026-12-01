@@ -32,6 +32,7 @@ def _setting(fieldname, default=None):
 
 
 def _active_today(day):
+    from sig_warehouse.sig_warehouse.employee_phones import load_directory
     start, end = f"{day} 00:00:00", f"{day} 23:59:59"
     between = ["between", [start, end]]
     ids = set(frappe.get_all("SIG Field Visit", filters={"start_at": between, "employee": ["is", "set"]},
@@ -41,8 +42,11 @@ def _active_today(day):
     phones = set(frappe.get_all("SIG Field Message", filters={"occurred_at": between}, pluck="reporter",
                                  limit_page_length=0))
     if phones:
-        ids |= set(frappe.get_all("SIG Field Reporter Map", filters={"reporter_phone": ["in", list(phones)]},
-                                   pluck="employee", limit_page_length=0))
+        directory = load_directory()
+        for phone in phones:
+            employee = directory.resolve(phone, "visits", day)
+            if employee:
+                ids.add(employee.name)
     return {i for i in ids if i}
 
 

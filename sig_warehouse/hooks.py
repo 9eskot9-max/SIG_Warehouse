@@ -17,7 +17,10 @@ add_to_apps_screen = [
 
 before_migrate = "sig_warehouse.sig_operations.excel_setup.prepare_roles"
 before_install = "sig_warehouse.sig_operations.excel_setup.prepare_roles"
-after_install = "sig_warehouse.sig_warehouse.patches.v1_0.add_excel_setup.execute"
+after_install = [
+    "sig_warehouse.sig_warehouse.patches.v1_0.add_excel_setup.execute",
+    "sig_warehouse.sig_warehouse.patches.v1_0.add_employee_inbound_phones.execute",
+]
 
 # Capture the effective date at the migration that first deploys the 10-day policy.
 after_migrate = "sig_warehouse.after_migrate.run"
@@ -51,6 +54,7 @@ override_whitelisted_methods = {
     # into app-owned, reviewable code. The implementation enforces the same
     # Sales Invoice read boundary as the former API Server Script.
     "register_tawal_invoice_evidence": "sig_warehouse.sig_warehouse.tawal_invoice_evidence.register_tawal_invoice_evidence",
+    "register_attendance": "sig_warehouse.sig_hr.whatsapp_attendance.register_attendance",
 }
 permission_query_conditions = {
     "SIG PC Transaction": "sig_warehouse.sig_warehouse.pc_journal.transaction_query_conditions",
@@ -156,6 +160,12 @@ override_doctype_dashboards = {
 }
 
 doc_events = {
+    "Employee": {
+        "validate": "sig_warehouse.sig_warehouse.employee_phones.validate_employee",
+    },
+    "SIG Field Reporter Map": {
+        "validate": "sig_warehouse.sig_warehouse.employee_phones.validate_field_mapping",
+    },
     "Address": {
         "validate": "sig_warehouse.sig_warehouse.address_links.validate_address",
     },
