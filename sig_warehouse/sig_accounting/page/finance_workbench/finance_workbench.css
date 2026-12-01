@@ -141,24 +141,3 @@
 
 /* Dark theme is intentionally not styled: the ERP is used in light mode only
    (decision 2026-10-07). The palette above is tuned for the light canvas. */
-
-/* Layout pass, 1 Dec 2026: denser rows and work counts first (see sig-mockup-*.html). */
-.sig-finance-home{padding:8px 16px 20px;max-width:none}
-.sig-finance-header{padding:8px 16px;margin-bottom:12px;border-radius:8px}
-.sig-finance-header h1{font-size:18px;margin:0}.sig-finance-header p,.sig-finance-eyebrow,.sig-finance-header-mark{display:none}
-.sig-finance-section{margin-bottom:12px}.sig-finance-section-heading{margin-bottom:6px}
-.sig-finance-section-heading h2{font-size:13px;padding-bottom:4px}.sig-finance-section-heading h2::after{width:28px;height:2px}
-.sig-finance-section-heading p{display:none}
-[class*="sig-finance-"][class$="-grid"],.sig-finance-grid,.sig-finance-grid-compact,.sig-finance-primary-grid,.sig-finance-reference-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.sig-finance-card,.sig-finance-card-compact{min-height:0;display:grid;grid-template-columns:26px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:7px 10px;border-radius:6px}
-.sig-finance-card::after{display:none}
-.sig-finance-card-top{grid-row:1/3;min-height:0;margin:0}
-.sig-finance-icon,.sig-finance-icon svg{width:26px;height:26px;flex-basis:26px}
-.sig-finance-card-title{font-size:12.5px;line-height:1.3}
-.sig-finance-detail,.sig-finance-description{grid-column:2/4;margin:0;font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sig-finance-metric{grid-column:3;grid-row:1;margin:0;font-size:15px}
-.sig-finance-footnote{font-size:10px;padding-top:8px}
-
-.sig-finance-section:has(.sig-finance-metric) .sig-finance-card{background:#fff}
-@media (max-width: 900px) { .sig-finance-grid,.sig-finance-grid-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .sig-finance-grid,.sig-finance-grid-compact { grid-template-columns: 1fr; } .sig-finance-detail, .sig-finance-description { white-space: normal; } }

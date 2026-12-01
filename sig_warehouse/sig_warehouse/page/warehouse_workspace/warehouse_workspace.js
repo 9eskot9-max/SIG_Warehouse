@@ -270,7 +270,7 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
                     <span class="sig-wh-header-mark" aria-hidden="true"><i class="fa fa-cubes"></i></span></div>
             </header>
             <section class="sig-wh-section sig-wh-waiting"><div class="sig-wh-section-heading"><div><h2>${__('Waiting for the warehouse')}</h2></div></div>
-                <div class="sig-wh-primary-grid sig-wh-counts">${__('Loading…')}</div></section>
+                <div class="sig-wh-reference-grid sig-wh-counts">${__('Loading…')}</div></section>
             ${availablePrimary.length ? `<section class="sig-wh-section" aria-labelledby="sig-wh-primary-title">
                 <div class="sig-wh-section-heading"><div><h2 id="sig-wh-primary-title">${__('Start work')}</h2>
                     <p>${__('Choose the task you need to complete.')}</p></div></div>
@@ -293,7 +293,7 @@ frappe.pages['warehouse-workspace'].on_page_load = function (wrapper) {
         // One read-only call returns every count, each already limited to what this user may read.
         frappe.call({method: 'sig_warehouse.sig_warehouse.warehouse_workspace.waiting_counts', error: () => root.find('.sig-wh-counts').text(__('Counts are unavailable right now.'))}).then((r) => {
             const counts = (r.message || []).filter((c) => c.count);
-            root.find('.sig-wh-counts').html(counts.map((c) => `<button type="button" class="sig-wh-card sig-wh-card--${c.variant}" data-route="${frappe.utils.escape_html(JSON.stringify(c.route))}">
+            root.find('.sig-wh-counts').html(counts.map((c) => `<button type="button" class="sig-wh-card sig-wh-card-compact sig-wh-card--${c.variant}" data-route="${frappe.utils.escape_html(JSON.stringify(c.route))}">
                 <span class="sig-wh-card-top"></span><span class="sig-wh-card-title">${frappe.utils.escape_html(__(c.title))}</span>
                 <span class="sig-wh-metric">${frappe.utils.escape_html(c.count)}</span><span class="sig-wh-description">${frappe.utils.escape_html(__(c.description))}</span></button>`).join('') || __('Nothing waiting.'));
             root.find('.sig-wh-counts .sig-wh-card').on('click', function () { frappe.set_route(...JSON.parse($(this).attr('data-route'))); });
