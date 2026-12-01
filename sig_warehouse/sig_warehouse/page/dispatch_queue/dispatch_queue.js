@@ -74,7 +74,7 @@ frappe.pages['dispatch-queue'].on_page_load = function (wrapper) {
               <label class="sig-dq-search">${__('Find a request')}<input class="form-control" placeholder="${__('MIR #, MR ID, site, PO or project')}"></label>
               <label>${__('Project')}<select class="form-control sig-dq-project"></select></label>
               <label>${__('Availability')}<select class="form-control sig-dq-avail">
-                <option value="">${__('Any')}</option><option value="green">${__('Covered here')}</option>
+                <option value="">${__('Any availability')}</option><option value="green">${__('Covered here')}</option>
                 <option value="yellow">${__('Covered elsewhere')}</option><option value="red">${__('Short')}</option></select></label>
               <label>${__('Sort')}<select class="form-control sig-dq-sort">
                 <option value="newest">${__('Newest first')}</option><option value="waiting">${__('Oldest waiting first')}</option>

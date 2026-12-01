@@ -48,7 +48,7 @@
 .sig-pp-toolbar .form-control { width: auto; min-height: 32px; height: 32px; }
 .sig-pp-toolbar .sig-pp-project { max-width: 160px; } .sig-pp-toolbar .sig-pp-search { flex: 0 1 200px; min-width: 120px; }
 .sig-pp-toolbar .sig-pp-insights { margin-inline-start: auto; white-space: nowrap; }
-.sig-pp-summary { display: flex; gap: 6px; margin: 0; align-items: center; }
+.sig-pp-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; align-items: center; }
 .sig-pp-count { white-space: nowrap; font-size: 12px; color: var(--text-muted); }
 .sig-pp-stat { white-space: nowrap; font-size: 12px; border: 1px solid var(--border-color); background: var(--card-bg); border-radius: 6px; padding: 3px 9px; }
 .sig-pp-stat[aria-pressed="true"] { background: var(--text-color); color: var(--card-bg); border-color: var(--text-color); }

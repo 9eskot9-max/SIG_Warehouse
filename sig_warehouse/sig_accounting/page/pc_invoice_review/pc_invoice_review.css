@@ -197,7 +197,7 @@
 .sig-pc-stats--inline{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .sig-pc-stats--inline .sig-pc-stat{display:inline-flex;align-items:baseline;gap:5px;padding:3px 10px;min-height:0;border-radius:14px}
 .sig-pc-stats--inline .sig-pc-stat strong{font-size:13px}.sig-pc-stats--inline .sig-pc-stat span{font-size:11px}
-.sig-pc-compare{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:14px}
+.sig-pc-compare{display:grid;grid-template-columns:repeat(var(--n),minmax(240px,1fr));gap:14px;overflow-x:auto}
 .sig-pc-compare section{border:1px solid var(--border-color);border-radius:8px;padding:10px;font-size:12px}
 .sig-pc-compare-img{height:52vh;display:grid;place-items:center;background:#f3f4f6;border-radius:6px;margin-bottom:8px;color:var(--text-muted)}
 .sig-pc-compare-img img{max-width:100%;max-height:52vh;object-fit:contain}

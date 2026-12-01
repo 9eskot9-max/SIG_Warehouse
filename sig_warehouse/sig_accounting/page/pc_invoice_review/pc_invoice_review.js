@@ -19,7 +19,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
     const FINANCE = ['System Manager', 'Accounts User', 'Accounts Manager', 'SIG Finance Viewer'];
     const ALL = '__all__';
 
-    const S = {rows: [], senders: {}, filter: 'all', person: null, index: 0, search: '', busy: false, loadedAt: 0};
+    const S = {rows: [], senders: {}, filter: 'all', person: null, index: 0, search: '', busy: false, loading: false, loadedAt: 0};
     let view = {s: 1, x: 0, y: 0, r: 0, mode: null};
     let archiveUrl = null;
 
@@ -89,6 +89,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
 
     // ---- data ---------------------------------------------------------------------------------
     async function load() {
+        S.loading = true;
         setCount(__('Loading invoices…'));
         try {
             const tx = await call('sig_warehouse.sig_warehouse.pc_journal.pending_receipts', {});
@@ -108,6 +109,8 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
         } catch (e) {
             setCount(__('Petty cash unavailable'));
             q('.sig-pc-review').innerHTML = `<div class="sig-pc-empty">${esc(e.message || __('Could not load invoices.'))}</div>`;
+        } finally {
+            S.loading = false;
         }
     }
 
@@ -681,7 +684,7 @@ frappe.pages['pc-invoice-review'].on_page_load = function (wrapper) {
     // Reload when the page is shown again (e.g. after finance submitted drafts), at most every 30 s.
     frappe.pages['pc-invoice-review'].on_page_show = function () {
         if (!frappe.model.can_read('SIG PC Transaction')) return;
-        if (S.loadedAt && Date.now() - S.loadedAt > 30000) { load(); loadMetrics(); }
+        if (!S.loading && Date.now() - S.loadedAt > 30000) { load(); loadMetrics(); }
     };
 
     if (!REVIEWERS.some((r) => frappe.user.has_role(r)) || !frappe.model.can_read('SIG PC Transaction')) {
