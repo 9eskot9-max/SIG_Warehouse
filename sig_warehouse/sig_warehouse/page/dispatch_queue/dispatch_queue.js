@@ -169,8 +169,8 @@ frappe.pages['dispatch-queue'].on_page_load = function (wrapper) {
             `</tbody></table>` + (pages > 1 ? `<div class="sig-dq-pager"><button type="button" class="btn btn-default btn-xs sig-dq-prev" ${state.page <= 1 ? 'disabled' : ''}>${__('Previous')}</button>
                 <span>${__('Page {0} of {1}', [state.page, pages])}</span><button type="button" class="btn btn-default btn-xs sig-dq-next" ${state.page >= pages ? 'disabled' : ''}>${__('Next')}</button></div>` : ''));
         wrap.find('tbody tr').on('click', function () { select(this.dataset.mr); });
-        wrap.find('.sig-dq-prev').on('click', () => { state.page = Math.max(1, state.page - 1); renderTable(); });
-        wrap.find('.sig-dq-next').on('click', () => { state.page = Math.min(pages, state.page + 1); renderTable(); });
+        wrap.find('.sig-dq-prev').on('click', () => { state.page = Math.max(1, state.page - 1); renderTable(); wrap.scrollTop(0); });
+        wrap.find('.sig-dq-next').on('click', () => { state.page = Math.min(pages, state.page + 1); renderTable(); wrap.scrollTop(0); });
     }
 
     function actionsFor(stage) {
