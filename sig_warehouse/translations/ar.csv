@@ -1203,3 +1203,39 @@ follow-ups due,متابعات مستحقة,SIG pages
 open,مفتوح,SIG pages
 Last 30 days,آخر 30 يومًا
 Last 3 months,آخر 3 أشهر
+Attendance date: {0},تاريخ الحضور: {0}
+"Attendance for today, history and exceptions.",حضور اليوم والسجل والاستثناءات.
+Complete missing prices on draft receipts.,أكمل الأسعار الناقصة في إيصالات الاستلام المسودة.
+Connected services such as Todoist.,الخدمات المرتبطة مثل Todoist.
+"Daily finance work, statements and receivables.",العمل المالي اليومي والكشوفات والذمم المدينة.
+"Dispatch, returns, custody and the warehouse front door.",الصرف والمرتجعات والعهد وواجهة المستودع.
+"E-invoicing setup, CSIDs and transactions.",إعداد الفوترة الإلكترونية وشهادات CSID والمعاملات.
+"Every site cycle and its stage, with KPIs.",كل دورات المواقع ومراحلها مع مؤشرات الأداء.
+"Frappe and ERPNext configuration, users and roles.",إعدادات Frappe وERPNext والمستخدمون والأدوار.
+"HR queues, compliance renewals and headcount.",طوابير الموارد البشرية وتجديدات الامتثال وعدد الموظفين.
+"Items, purchase orders and purchase receipts.",الأصناف وأوامر الشراء وإيصالات الاستلام.
+Operations and field,العمليات والميدان
+Payment reminders with invoice copies.,تذكيرات الدفع مع نسخ الفواتير.
+"Petty-cash cycles, top-ups and balances.",دورات العهدة النقدية والتعبئة والأرصدة.
+"Projects, scope and setup shared with the Excel workbooks.",المشاريع والنطاق والإعدادات المشتركة مع ملفات Excel.
+"Projects, site cycles, evidence and the work queue.",المشاريع ودورات المواقع والأدلة وقائمة العمل.
+Report issue,الإبلاغ عن مشكلة
+Review petty-cash receipts and create draft entries.,مراجعة إيصالات العهدة النقدية وإنشاء قيود مسودة.
+System setup,إعداد النظام
+View details,عرض التفاصيل
+Visits reported by the field teams.,الزيارات التي أبلغت عنها الفرق الميدانية.
+Warehouse and purchasing,المستودع والمشتريات
+"Weekly team routes, TCN cut-offs and critical sites.",مسارات الفرق الأسبوعية ومواعيد TCN والمواقع الحرجة.
+Work permit,تصريح العمل
+Your own planned visits.,زياراتك المخططة.
+"Your own work, tasks and records.",عملك ومهامك وسجلاتك.
+People,الموظفون
+Overdue tasks,مهام متأخرة
+Bank movements needing a decision,حركات بنكية تحتاج قرارًا
+Petty-cash receipts to review,إيصالات عهدة نقدية للمراجعة
+Site cycle follow-ups due,متابعات دورات المواقع المستحقة
+Open HR requests,طلبات موارد بشرية مفتوحة
+Nothing needs your attention right now.,لا شيء يحتاج انتباهك الآن.
+Some counts could not be loaded.,تعذر تحميل بعض الأعداد.
+{0} renewal due,تجديد {0} مستحق
+Setup,الإعداد,SIG pages

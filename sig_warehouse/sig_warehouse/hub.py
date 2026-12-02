@@ -19,8 +19,6 @@ GROUPS = [
         ("site-cycles", "Every site cycle and its stage, with KPIs."),
         ("site-visits", "Visits reported by the field teams."),
         ("my-visit-schedule", "Your own planned visits."),
-        ("excel-setup", "Projects, scope and setup shared with the Excel workbooks."),
-        ("app-connections", "Connected services such as Todoist."),
     ]),
     ("Finance", [
         ("finance-workbench", "Daily finance work, statements and receivables."),
@@ -32,6 +30,10 @@ GROUPS = [
         ("hr-workbench", "HR queues, compliance renewals and headcount."),
         ("hr-attendance", "Attendance for today, history and exceptions."),
         ("employee-workbench", "Your own work, tasks and records."),
+    ]),
+    ("Setup", [
+        ("excel-setup", "Projects, scope and setup shared with the Excel workbooks."),
+        ("app-connections", "Connected services such as Todoist."),
     ]),
 ]
 

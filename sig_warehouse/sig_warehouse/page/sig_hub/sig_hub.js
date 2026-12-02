@@ -5,12 +5,15 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
     const root = $('<main class="sig-hub"></main>').appendTo(page.main);
     const hero = $('<header class="sig-hub-head"><div class="sig-hub-kicker"></div><h1></h1><p></p></header>').appendTo(root);
     hero.find('.sig-hub-kicker').text(__('Your personal workspace'));
-    hero.find('h1').text(__('My Page'));
+    const firstName = String(frappe.session.user_fullname || '').trim().split(/\s+/)[0];
+    hero.find('h1').text(firstName && frappe.session.user !== 'Administrator' ? __('Welcome, {0}', [firstName]) : __('My Page'));
     hero.find('p').text(__('See your assigned work and what needs your attention.'));
     root.attr('dir', String(frappe.boot?.lang || '').toLowerCase().startsWith('ar') ? 'rtl' : 'ltr');
     const dashboard = $('<div class="sig-hub-dashboard"><div class="sig-hub-main"></div><div class="sig-hub-side"></div></div>').appendTo(root);
     const main = dashboard.find('.sig-hub-main');
     const side = dashboard.find('.sig-hub-side');
+    const attention = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-panel sig-hub-attention" aria-live="polite"></div></section>').appendTo(main);
+    attention.find('h2').text(__('Needs my attention'));
     const tasksSection = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-tasks" aria-live="polite"></div></section>').appendTo(main);
     tasksSection.find('h2').text(__('My work'));
     if (frappe.model.can_create('ToDo')) {
@@ -18,8 +21,6 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
             .on('click', () => frappe.new_doc('ToDo', { allocated_to: frappe.session.user }));
     }
     const tasks = tasksSection.find('.sig-hub-tasks').text(__('Loading...'));
-    const attention = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-panel"></div></section>').appendTo(main);
-    attention.find('h2').text(__('Needs my attention'));
     const attendance = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-panel"></div></section>').appendTo(side);
     attendance.find('h2').text(__('My attendance'));
     const requests = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-panel"></div></section>').appendTo(side);
@@ -41,12 +42,12 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
     }
 
     function loadPersonal() {
-        [attention, attendance, requests, details].forEach((section) => message(section, __('Loading...')));
+        [attendance, requests, details].forEach((section) => message(section, __('Loading...')));
         if (!frappe.model.can_read('Employee')) {
-            [attention, attendance, requests, details].forEach((section) => message(section, __('Employee information is unavailable for your role.')));
-            return;
+            [attendance, requests, details].forEach((section) => message(section, __('Employee information is unavailable for your role.')));
+            return Promise.resolve([]);
         }
-        frappe.call({
+        return frappe.call({
             method: 'frappe.client.get_value',
             args: {
                 doctype: 'Employee',
@@ -56,8 +57,8 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
         }).then((response) => {
             const employee = response.message;
             if (!employee || !employee.name) {
-                [attention, attendance, requests, details].forEach((section) => message(section, __('No active employee record is linked to this login.')));
-                return;
+                [attendance, requests, details].forEach((section) => message(section, __('No active employee record is linked to this login.')));
+                return [];
             }
             const employeeName = employee.name;
             const documents = [
@@ -65,17 +66,12 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
                 [__('Passport'), employee.custom_passport_expiry_date],
                 [__('Work permit'), employee.custom_work_permit_expiry]
             ];
-            message(attention, __('No recorded document renewal is due within 30 days.'));
-            const due = documents.filter(([, date]) => date && frappe.datetime.get_day_diff(date, frappe.datetime.get_today()) <= 30);
-            if (due.length) {
-                attention.find('.sig-hub-panel').empty();
-                due.forEach(([name, date]) => {
-                    const row = $('<div class="sig-hub-personal-row"></div>').appendTo(attention.find('.sig-hub-panel'));
-                    $('<span></span>').text(name + ' · ' + frappe.datetime.str_to_user(date)).appendTo(row);
-                    $('<button type="button" class="sig-hub-link"></button>').text(__('View details')).appendTo(row)
-                        .on('click', () => frappe.set_route('Form', 'Employee', employeeName));
-                });
-            }
+            const renewals = documents
+                .filter(([, date]) => date && frappe.datetime.get_day_diff(date, frappe.datetime.get_today()) <= 30)
+                .map(([name, date]) => ({
+                    label: __('{0} renewal due', [name]), detail: frappe.datetime.str_to_user(date), tone: 'bad',
+                    open: () => frappe.set_route('Form', 'Employee', employeeName)
+                }));
             details.find('.sig-hub-panel').empty();
             documents.forEach(([name, date]) => {
                 const row = $('<div class="sig-hub-personal-row"></div>').appendTo(details.find('.sig-hub-panel'));
@@ -110,7 +106,7 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
                         const group = grouped.get(date) || { in: [], out: [], other: [] };
                         const type = String(item.log_type || '').toUpperCase();
                         const key = type === 'IN' ? 'in' : type === 'OUT' ? 'out' : 'other';
-                        group[key].push(parts.slice(1).join(' ') || '—');
+                        group[key].push(String(parts[1] || '').slice(0, 5) || '—');
                         grouped.set(date, group);
                     });
                     if (grouped.size) {
@@ -163,17 +159,24 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
             } else if (!requestPanel.children().length) {
                 message(requests, __('HR requests are unavailable for your role.'));
             }
+            return renewals;
         }).catch(() => {
-            [attention, attendance, requests, details].forEach((section) => message(section, __('Employee information could not be loaded.')));
+            [attendance, requests, details].forEach((section) => message(section, __('Employee information could not be loaded.')));
+            return [];
         });
     }
 
     const benchSection = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-grid"></div></section>').appendTo(root);
     benchSection.find('h2').text(__('Workbenches'));
     const grid = benchSection.find('.sig-hub-grid').text(__('Loading...'));
-    const moreSection = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-grid"></div></section>').appendTo(root);
+    const moreSection = $('<section class="sig-hub-section"><h2></h2><div class="sig-hub-groups"></div></section>').appendTo(root);
     moreSection.find('h2').text(__('Other available SIG tools'));
-    const more = moreSection.find('.sig-hub-grid');
+    const more = moreSection.find('.sig-hub-groups');
+    function groupGrid(title) {
+        const block = $('<div class="sig-hub-group"><h3></h3><div class="sig-hub-grid"></div></div>').appendTo(more);
+        block.find('h3').text(__(title, null, 'SIG pages'));
+        return block.find('.sig-hub-grid');
+    }
     const targets = [
         ['Operations', 'operations-workbench'],
         ['Finance', 'finance-workbench'],
@@ -187,25 +190,94 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
         link.find('span').text(__(description));
         link.on('click', (e) => { e.preventDefault(); frappe.set_route(route); });
     }
-    frappe.call({ method: 'sig_warehouse.sig_warehouse.hub.get_cards' }).then((r) => {
+    const cardsReady = frappe.call({ method: 'sig_warehouse.sig_warehouse.hub.get_cards' }).then((r) => (r && r.message) || []);
+    cardsReady.then((loaded) => {
         grid.empty();
-        const all = ((r && r.message) || []).flatMap((group) => group.cards || []);
+        const groups = loaded.map((group) => ({ ...group, cards: [...(group.cards || [])] }));
+        const all = groups.flatMap((group) => group.cards || []);
         targets.forEach(([label, name]) => {
             const entry = all.find((item) => item.route && item.route[0] === name);
             if (entry) card(label, entry.description, entry.route);
         });
-        const employee = all.find((item) => item.route && item.route[0] === 'employee-workbench');
-        if (employee) card('My employee page', employee.description, employee.route, more);
-        if ((frappe.user_roles || []).includes('System Manager')) {
-            card('Setup', 'System configuration and administration', ['setup', 'home'], more);
-        }
         if (!grid.children().length) grid.text(__('No workbench is available for your roles.'));
-        const main = new Set(targets.map((item) => item[1]).concat(['employee-workbench']));
-        all.filter((item) => item.route && !main.has(item.route[0])).forEach((item) => {
-            card(item.label, item.description, item.route, more);
+        // Remaining tools stay in the hub's own groups so a long list reads by business area.
+        const main = new Set(targets.map((item) => item[1]));
+        const isAdmin = (frappe.user_roles || []).includes('System Manager');
+        if (isAdmin && !groups.some((group) => group.group === 'Setup')) groups.push({ group: 'Setup', cards: [] });
+        groups.forEach((group) => {
+            const cards = (group.cards || []).filter((item) => item.route && !main.has(item.route[0]));
+            if (group.group === 'Setup' && isAdmin) {
+                cards.push({ label: 'System setup', description: 'Frappe and ERPNext configuration, users and roles.', route: ['setup', 'home'] });
+            }
+            if (!cards.length) return;
+            const target = groupGrid(group.group);
+            cards.forEach((item) => card(item.route[0] === 'employee-workbench' ? 'My employee page' : item.label, item.description, item.route, target));
         });
         if (!more.children().length) moreSection.hide();
     }).catch(() => grid.text(__('Workbenches could not be loaded.')));
+
+    // Needs my attention: personal renewals, overdue tasks, and the waiting count of each queue this user works.
+    // Each source is called only for the roles its endpoint accepts, so no one sees a permission pop-up.
+    const roles = new Set(frappe.user_roles || []);
+    const hasAny = (list) => list.some((role) => roles.has(role));
+    function attentionSources(groups) {
+        const pages = new Set(groups.flatMap((group) => group.cards || []).map((item) => item.route && item.route[0]));
+        const call = (method, args) => frappe.call({ method, args }).then((r) => r && r.message);
+        const today = frappe.datetime.get_today();
+        const list = [];
+        if (frappe.model.can_read('ToDo')) {
+            list.push(call('frappe.client.get_count', { doctype: 'ToDo', filters: [['allocated_to', '=', frappe.session.user], ['status', '=', 'Open'], ['date', '<', today]] })
+                .then((n) => [{ label: __('Overdue tasks'), count: n, tone: 'bad', open: () => {
+                    frappe.route_options = { allocated_to: frappe.session.user, status: 'Open' };
+                    frappe.set_route('List', 'ToDo');
+                } }]));
+        }
+        if (hasAny(['System Manager', 'Accounts User', 'Accounts Manager']) && frappe.model.can_read('SNB Movement Review')) {
+            list.push(call('sig_warehouse.sig_accounting.snb_movement_router.list_inbox', { tab: 'needs', bank: 'ALL', kind_group: 'ALL', start: 0, limit: 1 })
+                .then((m) => [{ label: __('Bank movements needing a decision'), count: ((m || {}).counts || {}).needs, route: ['snb-movement-router'] }]));
+        }
+        if (pages.has('pc-invoice-review') && hasAny(['System Manager', 'Accounts User', 'Accounts Manager', 'Operations User', 'Operations Manager', 'SIG PC Clearance'])) {
+            list.push(call('sig_warehouse.sig_warehouse.pc_journal.pending_receipts', {})
+                .then((rows) => [{ label: __('Petty-cash receipts to review'), count: (rows || []).length, route: ['pc-invoice-review'] }]));
+        }
+        if (pages.has('warehouse-workspace')) {
+            list.push(call('sig_warehouse.sig_warehouse.warehouse_workspace.waiting_counts', {})
+                .then((rows) => (rows || []).filter((row) => row.count).slice(0, 3)
+                    .map((row) => ({ label: __(row.title), count: row.count, tone: row.variant === 'bad' ? 'bad' : '', route: row.route }))));
+        }
+        if (hasAny(['System Manager', 'Projects Manager', 'Projects User', 'SIG Field Ops']) && frappe.model.can_read('SIG Site Cycle')) {
+            list.push(call('sig_warehouse.sig_warehouse.project_progress.get_progress', { view: 'followup' })
+                .then((m) => [{ label: __('Site cycle follow-ups due'), count: (m || {}).total, route: ['site-cycles'] }]));
+        }
+        if (pages.has('hr-workbench') && frappe.model.can_read('SIG HR Ticket')) {
+            list.push(call('frappe.client.get_count', { doctype: 'SIG HR Ticket', filters: [['status', 'in', ['Open', 'In Progress']]] })
+                .then((n) => [{ label: __('Open HR requests'), count: n, route: ['List', 'SIG HR Ticket'] }]));
+        }
+        return list;
+    }
+
+    function loadAttention(personal) {
+        const panel = attention.find('.sig-hub-panel').empty().append($('<p class="sig-hub-message"></p>').text(__('Loading...')));
+        cardsReady.catch(() => []).then((groups) => Promise.allSettled([personal, ...attentionSources(groups)])).then((results) => {
+            const items = results.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value || [])
+                .filter((item) => item.detail || Number(item.count) > 0);
+            panel.empty();
+            if (!items.length) {
+                panel.append($('<p class="sig-hub-message"></p>').text(__('Nothing needs your attention right now.')));
+                return;
+            }
+            items.forEach((item) => {
+                const row = $('<button type="button" class="sig-hub-attn"><span class="sig-hub-attn-label"></span><span class="sig-hub-attn-value"></span></button>').appendTo(panel);
+                row.toggleClass('is-bad', item.tone === 'bad');
+                row.find('.sig-hub-attn-label').text(item.label);
+                row.find('.sig-hub-attn-value').text(item.detail || new Intl.NumberFormat().format(item.count));
+                row.on('click', () => (item.open ? item.open() : frappe.set_route(...item.route)));
+            });
+            if (results.some((r) => r.status === 'rejected')) {
+                panel.append($('<p class="sig-hub-message"></p>').text(__('Some counts could not be loaded.')));
+            }
+        });
+    }
 
     function loadTasks() {
     if (!frappe.model.can_read('ToDo')) {
@@ -230,12 +302,14 @@ frappe.pages['sig-hub'].on_page_load = function (wrapper) {
             // Descriptions can contain rich text; show text only.
             const description = new DOMParser().parseFromString(row.description || '', 'text/html').body.textContent.trim();
             link.find('strong').text(description || row.name);
-            link.find('span').text(row.date || __('No due date'));
+            const overdue = row.date && row.date < frappe.datetime.get_today();
+            link.find('span').text(row.date ? (overdue ? __('Overdue', null, 'SIG pages') + ' · ' : '') + frappe.datetime.str_to_user(row.date) : __('No due date'))
+                .toggleClass('is-overdue', Boolean(overdue));
             link.on('click', (e) => { e.preventDefault(); frappe.set_route('Form', 'ToDo', row.name); });
         });
     }).catch(() => tasks.text(__('Your tasks could not be loaded.')));
     }
-    $(wrapper).on('sig-refresh-tasks', () => { loadTasks(); loadPersonal(); });
+    $(wrapper).on('sig-refresh-tasks', () => { loadTasks(); loadAttention(loadPersonal()); });
 };
 
 frappe.pages['sig-hub'].on_page_show = function (wrapper) {

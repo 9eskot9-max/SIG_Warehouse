@@ -85,3 +85,4 @@ sig_warehouse.sig_warehouse.patches.v1_0.tcn_visit_type_20261125
 sig_warehouse.sig_warehouse.patches.v1_0.add_pc_removal_fields
 sig_warehouse.sig_warehouse.patches.v1_0.repair_pc_departed_reviewers_20261129
 sig_warehouse.sig_warehouse.patches.v1_0.add_employee_inbound_phones
+sig_warehouse.sig_warehouse.patches.v1_0.desk_home_my_page_20261202

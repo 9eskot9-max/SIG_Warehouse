@@ -31,3 +31,17 @@
 .sig-hub-attendance { border-collapse: collapse; width: 100%; text-align: start; }
 .sig-hub-attendance th, .sig-hub-attendance td { padding: 9px 5px; border-bottom: 1px solid #edf1f5; text-align: start; vertical-align: top; }
 .sig-hub-attendance th { color: #53657d; font-size: 12px; }
+.sig-hub-group h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #5b6b86; }
+.sig-hub-group:first-child h3 { margin-top: 4px; }
+.sig-hub-task span.is-overdue { color: #b42318; font-weight: 600; }
+.sig-hub-attention { padding: 4px 0; }
+.sig-hub-attn { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; border: 0; border-bottom: 1px solid #edf1f5; background: transparent; padding: 11px 16px; color: #081c44; text-align: start; font-size: 14px; }
+.sig-hub-attn:last-of-type { border-bottom: 0; }
+.sig-hub-attn:hover { background: #f5f8fc; }
+.sig-hub-attn-value { flex-shrink: 0; min-width: 44px; text-align: center; border-radius: 999px; padding: 2px 10px; background: #e8f1fd; color: #1269bf; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sig-hub-attn.is-bad .sig-hub-attn-value { background: #fdecea; color: #b42318; }
+.sig-hub-attention .sig-hub-message { padding: 12px 16px; }
+.sig-hub-groups .sig-hub-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.sig-hub-groups .sig-hub-card { padding: 10px 14px; }
+.sig-hub-groups .sig-hub-card strong { font-size: 14px; margin-bottom: 2px; }
+.sig-hub-groups .sig-hub-card span { font-size: 12px; }
