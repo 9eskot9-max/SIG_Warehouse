@@ -6,16 +6,15 @@ evidence events, because the shared writer may commit one event at a time.
 
 from dataclasses import dataclass
 
+from sig_warehouse.sig_warehouse.cycle_close import close_fields
+
 
 INVOICE_CLOSE_SOURCE = "TAWAL_INVOICE_ROW_CLOSE"
 
 
 def invoice_close_fields(now, user):
     """Cycle values once its invoice is submitted: closed as Completed, the same shape as a workbench closure."""
-    return {"terminal": 1, "sig_lifecycle": "Closed", "sig_close_outcome": "Completed",
-            "closed_on": str(now)[:10], "closed_by": user, "stage": "5 - Closed",
-            "stage_anchor_at": None, "stage_due_on": None, "is_delayed": 0,
-            "last_event_at": now, "last_event_code": "SITE_CLOSED"}
+    return close_fields(now, user, "Completed")
 
 
 def invoice_close_event_id(invoice_no, source_key):

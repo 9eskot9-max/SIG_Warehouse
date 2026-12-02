@@ -122,6 +122,7 @@ scheduler_events = {
     "daily": [
         "sig_warehouse.sig_warehouse.return_closure.close_expired_return_windows",
         "sig_warehouse.sig_hr.onboarding_refresh.run_daily_refresh",
+        "sig_warehouse.sig_hr.expiry_todos.sync_expiry_todos",
     ],
     "cron": {
         "*/15 * * * *": ["sig_warehouse.sig_warehouse.field_feed.run_feed",
@@ -135,6 +136,7 @@ scheduler_events = {
         "sig_warehouse.sig_hr.email_request.collect_email_replies",
         "sig_warehouse.sig_hr.candidate_intake.collect_candidate_replies",
         "sig_warehouse.sig_warehouse.pc_task_queue.sync_pc_review_todos",
+        "sig_warehouse.sig_warehouse.payment_state.refresh_payment_states",
     ],
 }
 
@@ -162,6 +164,10 @@ override_doctype_dashboards = {
 doc_events = {
     "Employee": {
         "validate": "sig_warehouse.sig_warehouse.employee_phones.validate_employee",
+    },
+    "Sales Invoice": {
+        "on_submit": "sig_warehouse.sig_warehouse.tawal_invoice_hooks.close_cycles_on_submit",
+        "on_cancel": "sig_warehouse.sig_warehouse.tawal_invoice_hooks.reopen_cycles_on_cancel",
     },
     "SIG Field Reporter Map": {
         "validate": "sig_warehouse.sig_warehouse.employee_phones.validate_field_mapping",

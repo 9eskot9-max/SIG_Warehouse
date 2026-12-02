@@ -810,7 +810,7 @@ def test_park_and_reopen_use_existing_write_scope_and_keep_an_audit():
 
     assert workbench.park_cycles(["OPEN", "OPEN"], "<vendor>")["parked"] == ["OPEN"]
     assert cycle["sig_lifecycle"] == "Parked"
-    assert comments[-1] == ("Info", "Parked Closed: &lt;vendor&gt;")
+    assert comments[-1] == ("Info", "Parked: &lt;vendor&gt;")
     with pytest.raises(ValueError):
         workbench.park_cycles(["OPEN"], "different reason")
     assert cycle["sig_park_reason"] == "<vendor>"

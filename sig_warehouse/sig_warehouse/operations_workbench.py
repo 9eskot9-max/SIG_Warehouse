@@ -11,6 +11,7 @@ from openpyxl.styles import Font, PatternFill
 import frappe
 from sig_warehouse.sig_warehouse.cycle_rules import derive_cycle_state
 from sig_warehouse.sig_warehouse import cycle_kpi
+from sig_warehouse.sig_warehouse.cycle_close import close_fields
 from sig_warehouse.sig_warehouse.cycle_lifecycle import effective_lifecycle, parking_transition
 from sig_warehouse.sig_warehouse.project_family import normalize_family, resolve_project_family
 
@@ -748,7 +749,7 @@ def export_workbook(filter="open", scope="assigned"):
     cycle_by_name = {c.get("name"): c for c in all_cycles}
     for cycle in cycles:
         events = cycle.get("events") or {}
-        status = "Parked Closed" if filter == "parked" else ("Closed" if cycle.get("terminal") else "Open")
+        status = "Parked" if filter == "parked" else ("Closed" if cycle.get("terminal") else "Open")
         ws.append([cycle.get("name"), cycle.get("site"), cycle.get("wo"), cycle.get("ba"),
                    cycle.get("alias"), cycle.get("project_id"), cycle.get("family"),
                    cycle.get("stage"), status,
@@ -856,7 +857,7 @@ def reopen_parked_cycle(cycle):
         frappe.throw("This cycle is not an active parked cycle.")
     doc.set("sig_lifecycle", "Open")
     doc.save()
-    doc.add_comment("Info", "Reopened manually from Parked Closed.")
+    doc.add_comment("Info", "Reopened manually from Parked.")
     return {"result": "reopened", "cycle": name}
 
 
@@ -881,7 +882,7 @@ def park_cycles(cycles, reason):
         for key, value in values.items():
             doc.set(key, value)
         doc.save()
-        doc.add_comment("Info", "Parked Closed: " + escape(values["sig_park_reason"]))
+        doc.add_comment("Info", "Parked: " + escape(values["sig_park_reason"]))
     return {"result": "parked", "parked": names}
 
 
@@ -917,17 +918,7 @@ def close_cycles(cycles, reason, include_recent=0, outcome=None):
     batch = "MANUAL-" + uuid4().hex
     closed = []
     for seq, cycle in enumerate(docs, start=1):
-        cycle.terminal = 1
-        cycle.sig_lifecycle = "Closed"
-        cycle.sig_close_outcome = outcome
-        cycle.closed_on = now[:10]
-        cycle.closed_by = user
-        cycle.stage = "5 - Closed"
-        cycle.stage_anchor_at = None
-        cycle.stage_due_on = None
-        cycle.is_delayed = 0
-        cycle.last_event_at = now
-        cycle.last_event_code = "SITE_CLOSED"
+        cycle.update(close_fields(now, user, outcome))
         cycle.save()
         event_id = batch + "-" + str(seq).zfill(6)
         event = frappe.get_doc({
