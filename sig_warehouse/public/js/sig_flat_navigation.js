@@ -13,6 +13,13 @@
     ];
     const logoUrl = '/assets/sig_warehouse/images/sig-mark.png';
 
+    // The bare Desk URL otherwise retains the previously selected app's dock.
+    // Use the owning SIG Accounting route for the configured My Page landing.
+    if (/^\/desk\/?$/.test(window.location.pathname)) {
+        window.location.replace('/desk/sig-accounting/sig-hub');
+        return;
+    }
+
     function applyBrand() {
         if (!document.body) return;
         document.body.classList.add('sig-logo-only');
@@ -28,7 +35,8 @@
     function applyPageNavigation() {
         if (!document.body) return;
         const route = frappe.get_route() || [];
-        const active = route.some((part) => pages.includes(String(part).toLowerCase()));
+        const isHomeLanding = /^\/desk\/?$/.test(window.location.pathname);
+        const active = isHomeLanding || route.some((part) => pages.includes(String(part).toLowerCase()));
         document.body.classList.toggle('sig-flat-navigation', active);
     }
 
