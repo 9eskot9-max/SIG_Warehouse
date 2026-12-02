@@ -90,4 +90,9 @@ def test_a_submitted_invoice_closure_counts_as_completed():
     from sig_warehouse.sig_warehouse.cycle_kpi import closure_disposition
     assert closure_disposition({"source_sub": "TAWAL_INVOICE_ROW_CLOSE", "sig_close_outcome": "Completed"}) == "completed"
     assert closure_disposition({"source_sub": "operations_workbench", "sig_close_outcome": "Completed"}) == "completed"
-    assert closure_disposition({"source_sub": "Tawal Invoice Backfill", "sig_close_outcome": ""}) == "unclassified"
+    # the 1,664 September backfill closures and the 10 early invoice-row closures carry no stored outcome
+    assert closure_disposition({"source_sub": "Tawal Invoice Backfill", "sig_close_outcome": None}) == "completed"
+    assert closure_disposition({"source_sub": "TAWAL_INVOICE_ROW_CLOSE", "sig_close_outcome": None}) == "completed"
+    # other writers with no outcome stay unclassified
+    assert closure_disposition({"source_sub": "sig_close_cycles", "sig_close_outcome": None}) == "unclassified"
+    assert closure_disposition({"source_sub": "operations_workbench", "sig_close_outcome": None, "artifact_ref": "MANUAL_CLOSE|x|y|JIRA Submitted"}) == "unclassified"
