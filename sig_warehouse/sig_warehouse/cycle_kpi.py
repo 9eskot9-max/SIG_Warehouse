@@ -34,7 +34,8 @@ def _datetime(value):
 
 def closure_disposition(event):
     """Only the exact owner-approved business outcome counts as completion."""
-    if event.get("source_sub") == "operations_workbench":
+    # A submitted Tawal invoice closes its cycles as Completed (TAWAL_INVOICE_ROW_CLOSE): that is a real business outcome too.
+    if event.get("source_sub") in ("operations_workbench", "TAWAL_INVOICE_ROW_CLOSE"):
         outcome = str(event.get("sig_close_outcome") or "").lower()
         if outcome in ("completed", "cancelled", "invalid"):
             return outcome
