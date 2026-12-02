@@ -87,3 +87,4 @@ sig_warehouse.sig_warehouse.patches.v1_0.repair_pc_departed_reviewers_20261129
 sig_warehouse.sig_warehouse.patches.v1_0.add_employee_inbound_phones
 sig_warehouse.sig_warehouse.patches.v1_0.desk_home_my_page_20261202
 sig_warehouse.sig_warehouse.patches.v1_0.enable_tahir_supplier_maintenance_20261202
+sig_warehouse.sig_warehouse.patches.v1_0.structural_fixes_20261202
