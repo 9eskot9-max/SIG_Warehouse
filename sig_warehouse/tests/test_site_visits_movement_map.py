@@ -36,7 +36,9 @@ def test_week_maps_roster_and_preserves_missing_coordinates(environment):
 def test_month_and_invalid_period(environment):
     call, _, _=environment
     result=call('month','2026-11-17')
-    assert (result['start'],result['end'])==('2026-11-01','2026-11-30')
+    assert (result['start'],result['end'])==('2026-10-19','2026-11-17')
+    result=call('quarter','2026-11-17')
+    assert (result['start'],result['end'])==('2026-08-20','2026-11-17')
     with pytest.raises(ValueError): call('year','2026-11-17')
 
 def test_access_gate(environment):
