@@ -84,3 +84,10 @@ class CycleKpiReplayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_submitted_invoice_closure_counts_as_completed():
+    from sig_warehouse.sig_warehouse.cycle_kpi import closure_disposition
+    assert closure_disposition({"source_sub": "TAWAL_INVOICE_ROW_CLOSE", "sig_close_outcome": "Completed"}) == "completed"
+    assert closure_disposition({"source_sub": "operations_workbench", "sig_close_outcome": "Completed"}) == "completed"
+    assert closure_disposition({"source_sub": "Tawal Invoice Backfill", "sig_close_outcome": ""}) == "unclassified"
