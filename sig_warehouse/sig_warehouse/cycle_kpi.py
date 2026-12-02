@@ -35,8 +35,11 @@ def _datetime(value):
 def closure_disposition(event):
     """Only the exact owner-approved business outcome counts as completion."""
     # A submitted Tawal invoice closes its cycles as Completed (TAWAL_INVOICE_ROW_CLOSE): that is a real business outcome too.
-    if event.get("source_sub") in ("operations_workbench", "TAWAL_INVOICE_ROW_CLOSE"):
+    # The September 2026 backfill closed each cycle because its Tawal invoice row exists (owner-directed), so it is Completed too.
+    if event.get("source_sub") in ("operations_workbench", "TAWAL_INVOICE_ROW_CLOSE", "Tawal Invoice Backfill"):
         outcome = str(event.get("sig_close_outcome") or "").lower()
+        if not outcome and event.get("source_sub") in ("TAWAL_INVOICE_ROW_CLOSE", "Tawal Invoice Backfill"):
+            return "completed"
         if outcome in ("completed", "cancelled", "invalid"):
             return outcome
         reason = (event.get("artifact_ref") or "").split("|", 3)[-1]
