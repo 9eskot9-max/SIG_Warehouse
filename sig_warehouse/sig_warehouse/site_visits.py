@@ -38,17 +38,21 @@ def text_value(value):
 
 @frappe.whitelist()
 def get_movement_map(period='week', anchor=None):
-    """Return dated visit points and the Planner roster for a week or month."""
+    """Return dated visit points and the Planner roster for a week, 30 days or 90 days."""
     from datetime import timedelta
     from sig_warehouse.sig_warehouse.field_planner_api import _team_setup
 
     if not set(frappe.get_roles()).intersection(SITE_VISIT_ROLES):
         frappe.throw('You need an Operations role to view field visits.', frappe.PermissionError)
-    if period not in ('week', 'month'):
-        frappe.throw('Choose week or month.')
+    # Week is the calendar week holding the date; month and quarter are the 30 / 90 days ending on it.
+    rolling = {'month': 30, 'quarter': 90}
+    if period != 'week' and period not in rolling:
+        frappe.throw('Choose week, month or 3 months.')
     day = frappe.utils.getdate(anchor or frappe.utils.nowdate())
-    start = day - timedelta(days=day.weekday()) if period == 'week' else day.replace(day=1)
-    end = start + timedelta(days=7) if period == 'week' else frappe.utils.add_months(start, 1)
+    if period == 'week':
+        start, end = day - timedelta(days=day.weekday()), day - timedelta(days=day.weekday()) + timedelta(days=7)
+    else:
+        start, end = day - timedelta(days=rolling[period] - 1), day + timedelta(days=1)
     rows = frappe.db.sql(
         "SELECT name, site_key, employee, start_at, status, posted FROM `tabSIG Field Session` "
         "WHERE start_at >= %s AND start_at < %s AND disposition NOT IN ('IN_ERP_WINDOW','VOID') "
