@@ -2,7 +2,8 @@
 // RTL from frappe.boot.lang. ERPNext documents and reports remain authoritative; the only action here is the
 // HR email request (HR Manager / System Manager), which never changes a User or Employee.
 frappe.pages['hr-workbench'].on_page_load = function (wrapper) {
-    const page = frappe.ui.make_app_page({parent: wrapper, title: __('SIG HR'), single_column: true});
+    const page = frappe.ui.make_app_page({parent: wrapper, title: '', single_column: true});
+    $(wrapper).find('.page-head').hide();
     const language = String(frappe.boot?.lang || 'en').toLowerCase();
     const root = $('<main class="sig-hr-home"></main>')
         .attr('dir', language.startsWith('ar') ? 'rtl' : 'ltr')
