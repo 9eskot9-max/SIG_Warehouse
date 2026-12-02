@@ -20,6 +20,8 @@ TRANSACTION = "SIG PC Transaction"
 PAGE_DISPLAY_CUTOFF = "2026-10-01"
 FINANCE = {"System Manager", "Accounts User", "Accounts Manager"}
 REVIEWERS = FINANCE | {"Operations User", "Operations Manager", "SIG PC Clearance"}
+HAMID_EMPLOYEE = "HR-EMP-00006"
+NON_FINANCE_DEPARTMENTS = {"Operations - SIG", "Warehousing - SIG", "Purchase - SIG", "Human Resources - SIG", "Management - SIG"}
 EDIT_FIELDS = ("amount", "has_vat", "merchant", "supplier_vat_number", "invoice_number", "details")
 FIELDS = ["name", "modified", "employee_name", "transaction_date", "amount", "purpose",
           "transaction_category", "has_vat", "vat_amount", "supplier_vat_number", "merchant",
@@ -38,7 +40,7 @@ def _context(user=None):
     roles = set(frappe.get_roles(user))
     employees = frappe.get_all(
         "Employee", fields=["name", "employee_name", "status", "cell_number", "user_id",
-                            "company", "custom_custody_account"], limit_page_length=0,
+                            "company", "department", "custom_custody_account"], limit_page_length=0,
     )
     employees = [e for e in employees if not str(e.employee_name or "").casefold().startswith("whatsapp sender ")]
     actor = [e for e in employees if e.user_id == user and e.status == "Active"]
@@ -71,8 +73,12 @@ def _in_scope(employee, context):
     actor = context["actor"]
     if context.get("scope_error"):
         return False
-    return bool(employee and actor and actor.name != employee.name
-                and actor.name in context["scopes"]["employees"].get(employee.name, []))
+    if not employee or not actor or actor.name == employee.name:
+        return False
+    if (actor.name == HAMID_EMPLOYEE and context["user"] == "hamid.j@sigtele.com"
+            and employee.department in NON_FINANCE_DEPARTMENTS):
+        return True
+    return actor.name in context["scopes"]["employees"].get(employee.name, [])
 
 
 def _authorize(doc, context):

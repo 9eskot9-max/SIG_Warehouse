@@ -21,6 +21,19 @@ class Denied(Exception):
     pass
 
 
+def test_hamid_non_finance_scope_preserves_own_and_finance_boundaries(app):
+    module, _, _, _ = app
+    actor = Record(name="HR-EMP-00006")
+    context = {"user": "hamid.j@sigtele.com", "actor": actor,
+               "scopes": {"employees": {}}, "scope_error": ""}
+    assert module._in_scope(Record(name="HR-EMP-00100", department="Operations - SIG"), context)
+    assert not module._in_scope(Record(name="HR-EMP-00101", department="Accounts - SIG"), context)
+    assert not module._in_scope(Record(name="HR-EMP-00102", department=None), context)
+    assert not module._in_scope(Record(name="HR-EMP-00006", department="Warehousing - SIG"), context)
+    context["scope_error"] = "Invalid routing"
+    assert not module._in_scope(Record(name="HR-EMP-00100", department="Operations - SIG"), context)
+
+
 class Record(dict):
     __getattr__ = dict.get
 

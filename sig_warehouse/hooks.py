@@ -104,7 +104,7 @@ has_permission = {
 # availability check is cached with a TTL instead of re-fetching every MR on
 # every board redraw.
 app_include_js = [
-    "/assets/sig_warehouse/js/sig_flat_navigation.js?v=20261112-1",
+    "/assets/sig_warehouse/js/sig_flat_navigation.js?v=20261202-1",
     "/assets/sig_warehouse/js/fa_icon_shim.js?v=20261101-1",
     "/assets/sig_warehouse/js/material_request_list.js?v=20261111-dq-1",
     "/assets/sig_warehouse/js/material_request.js?v=20261111-dq-1",
