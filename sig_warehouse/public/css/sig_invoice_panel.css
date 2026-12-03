@@ -1,0 +1,37 @@
+/* Shared supplier-invoice panel (Supplier Invoices page and bank router card). Prefix sig-si, Petty Cash tokens. */
+.sig-si-panel {
+    --sig-navy: #081C44; --sig-blue: #1E7FFC; --sig-pale: #EEF7FC;
+    --sig-ok: #1a7a3d; --sig-ok-bg: #eafaf0; --sig-warn: #8a6d00; --sig-warn-bg: #fff8e1; --sig-bad: #a4211f; --sig-bad-bg: #fdecec;
+    display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; align-items: start; text-align: start;
+}
+.sig-si-panel.is-stack { grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
+.sig-si-panel .sig-si-photo-wrap, .sig-si-panel .sig-si-side { border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg); }
+.sig-si-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px; border-bottom: 1px solid var(--border-color); font-size: 12px; }
+.sig-si-nav .sig-si-sp { flex: 1; }
+.sig-si-stage { position: relative; display: flex; align-items: center; justify-content: center; height: calc(100vh - 260px); min-height: 420px; overflow: hidden; background: #f3f5f8; cursor: grab; touch-action: none; }
+.sig-si-stage img { flex: none; max-width: none; user-select: none; }
+.sig-si-pdf { width: 100%; height: calc(100vh - 260px); min-height: 420px; border: 0; }
+.sig-si-panel.is-stack .sig-si-stage, .sig-si-panel.is-stack .sig-si-pdf { height: 60vh; min-height: 360px; }
+.sig-si-none, .sig-si-empty { padding: 40px 16px; color: var(--text-muted); text-align: center; }
+.sig-si-side { padding: 12px; font-size: 12.5px; }
+.sig-si-side h3 { margin: 12px 0 6px; color: var(--sig-navy); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.sig-si-side h3:first-child { margin-top: 0; }
+.sig-si-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+.sig-si-grid label { display: block; margin: 0 0 2px; color: var(--text-muted); font-size: 11px; }
+.sig-si-grid .full { grid-column: 1 / -1; }
+.sig-si-reason, .sig-si-shadow { margin: 0 0 4px; padding: 6px 8px; border-radius: 6px; background: var(--sig-warn-bg); color: var(--sig-warn); }
+.sig-si-reason.is-bad { background: var(--sig-bad-bg); color: var(--sig-bad); }
+.sig-si-shadow { background: #f3f5f8; color: var(--text-muted); } .sig-si-shadow.is-ok { background: var(--sig-ok-bg); color: var(--sig-ok); }
+.sig-si-docs { margin: 0; padding: 0; list-style: none; }
+.sig-si-docs li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px dashed #e4e8ee; }
+.sig-si-docs .exact { color: var(--sig-ok); font-weight: 700; }
+.sig-si-lines { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sig-si-lines th { color: var(--text-muted); font-size: 11px; font-weight: 600; text-align: start; }
+.sig-si-lines td, .sig-si-lines th { padding: 4px 3px; border-bottom: 1px solid #eef1f5; vertical-align: top; }
+.sig-si-lines .num { text-align: end; white-space: nowrap; }
+.sig-si-lines select { margin-top: 3px; }
+.sig-si-tag { padding: 1px 6px; border-radius: 6px; background: var(--sig-warn-bg); color: var(--sig-warn); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.sig-si-tag.is-bad { background: var(--sig-bad-bg); color: var(--sig-bad); } .sig-si-tag.is-ok { background: var(--sig-ok-bg); color: var(--sig-ok); }
+.sig-si-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.sig-si-msg { margin-top: 8px; }
+@media (max-width: 1180px) { .sig-si-panel { grid-template-columns: minmax(0, 1fr); } }

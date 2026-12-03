@@ -1580,3 +1580,40 @@ def test_route_decisions_are_validated_and_never_overwrite(api):
     assert [r["counterparty"] for r in ready] == ["CP1"] and ready[0]["purpose"] == "OWN_LEDGER"
     assert [h["why"] for h in held] == ["account is not an enabled leaf account of this company",
                                         "a different route is already confirmed for this purpose", "unknown route or wrong direction"]
+
+
+def test_waiting_for_invoice_tab_separates_parked_lines(api, monkeypatch):
+    monkeypatch.setattr(api, "_confirmation_candidates", lambda *args: [])
+    rows = [types.SimpleNamespace(engine_state="NEEDS_YOU", kind="SUPPLIER_PAYMENT", parent_movement="", source_json="{}", review_status="DEFERRED"),
+            types.SimpleNamespace(engine_state="NEEDS_YOU", kind="SUPPLIER_PAYMENT", parent_movement="", source_json="{}", review_status="PENDING"),
+            types.SimpleNamespace(engine_state="POSTED", kind="SUPPLIER_PAYMENT", parent_movement="", source_json="{}", review_status="DEFERRED")]
+    calls = []
+    def get_list(doctype, **kwargs):
+        calls.append(kwargs)
+        return rows if kwargs.get("limit_page_length") == 0 else []
+    monkeypatch.setattr(api.frappe, "get_list", get_list, raising=False)
+    monkeypatch.setattr(api, "_fees_for", lambda names: {})
+    monkeypatch.setattr(api, "_doc_status", lambda docs: {})
+    result = api.list_inbox(tab="invoice")
+    assert calls[0]["filters"]["review_status"] == "DEFERRED"
+    assert (result["counts"]["invoice"], result["counts"]["needs"], result["counts"]["posted"]) == (1, 1, 1)
+    api.list_inbox(tab="needs")
+    assert calls[-2]["filters"]["review_status"] == ["!=", "DEFERRED"]
+
+
+def test_wait_for_invoice_parks_only_unposted_debits_and_release_audits(api, monkeypatch):
+    doc = Doc(name="M1", modified="m", direction="DEBIT", erp_document="", engine_state="NEEDS_YOU", review_status="PENDING", audit=[])
+    doc.append = lambda table, row: doc.audit.append(row)
+    monkeypatch.setattr(api, "_lock", lambda name, modified: doc)
+    monkeypatch.setattr(api, "get_movement", lambda name: {"name": name})
+    api.wait_for_invoice("M1", "m", 1)
+    assert doc.review_status == "DEFERRED" and doc.flags.snb_router_write and json.loads(doc.audit[-1]["decision_json"]) == {"waiting_for_invoice": True}
+    doc.erp_document = "ACC-PAY-1"
+    doc.review_status = "PENDING"
+    with pytest.raises(ValueError):
+        api.wait_for_invoice("M1", "m", 1)
+    doc.review_status = "DEFERRED"
+    doc.save = lambda ignore_permissions=False: setattr(doc, "saved_as_router", ignore_permissions)
+    monkeypatch.setattr(api.frappe, "get_doc", lambda doctype, name: doc, raising=False)
+    api.release_waiting("M1", {"invoice_arrived": "INV-1"})
+    assert doc.review_status == "PENDING" and doc.saved_as_router and '"invoice_arrived"' in doc.audit[-1]["decision_json"]

@@ -1301,3 +1301,57 @@ Saved,تم الحفظ,SIG pages
 Purchase Invoice,فاتورة الشراء,SIG pages
 Status,الحالة,SIG pages
 Reason,السبب,SIG pages
+Bills more than the receipt has left,تفوتر أكثر من المتبقي في الاستلام,SIG pages
+An invoice line has no receipt line,سطر في الفاتورة بلا سطر استلام,SIG pages
+Price differs from the receipt beyond tolerance (Accounts Manager),السعر يختلف عن الاستلام بأكثر من المسموح (مدير الحسابات),SIG pages
+Receipt has no price: the invoice sets it (Accounts Manager),الاستلام بلا سعر: الفاتورة تحدده (مدير الحسابات),SIG pages
+Lines do not add up to the net,مجموع الأسطر لا يساوي الصافي,SIG pages
+"10,000 or more before VAT","10,000 أو أكثر قبل الضريبة",SIG pages
+Supplier not matched by VAT number,المورد غير مطابق برقم الضريبة,SIG pages
+No invoice lines read,لم تُقرأ أسطر الفاتورة,SIG pages
+Order without a receipt,أمر شراء بلا استلام,SIG pages
+Could not load this invoice.,تعذر تحميل هذه الفاتورة.,SIG pages
+Test mode: the small-invoice automation would post this one.,وضع التجربة: أتمتة الفواتير الصغيرة كانت سترحّل هذه الفاتورة.,SIG pages
+Not automatic,ليست تلقائية,SIG pages
+No order,بلا أمر شراء,SIG pages
+Purchase Receipts to bill,إيصالات الاستلام المطلوب فوترتها,SIG pages
+Purchase Order,أمر الشراء,SIG pages
+Invoice lines,أسطر الفاتورة,SIG pages
+No lines were read; the draft takes the receipt lines as they are.,لم تُقرأ أسطر؛ المسودة تأخذ أسطر الاستلام كما هي.,SIG pages
+No receipt line,لا يوجد سطر استلام,SIG pages
+Qty over,كمية زائدة,SIG pages
+Receipt has no price,الاستلام بلا سعر,SIG pages
+Not on a receipt,ليس في استلام,SIG pages
+paired by hand,مطابقة يدوية,SIG pages
+Line,السطر,SIG pages
+Qty,الكمية,SIG pages
+Rate,السعر,SIG pages
+Amount,المبلغ,SIG pages
+The chosen receipts have nothing left to bill.,لم يتبق شيء للفوترة في الاستلامات المختارة.,SIG pages
+Receipt lines left to bill later,أسطر استلام تُفوتر لاحقاً,SIG pages
+Close,إغلاق,SIG pages
+Net,الصافي,SIG pages
+Invoice posted,الفاتورة مرحّلة,SIG pages
+Draft Purchase Invoice,مسودة فاتورة الشراء,SIG pages
+Outstanding,المتبقي,SIG pages
+Submit Purchase Invoice,اعتماد فاتورة الشراء,SIG pages
+Open draft,فتح المسودة,SIG pages
+Ask warehouse,اسأل المستودع,SIG pages
+An Accounts Manager submits this invoice.,يعتمد هذه الفاتورة مدير الحسابات.,SIG pages
+"Posted. Use it as the payment reference above, then create the payment draft.",تم الترحيل. استخدمها مرجعاً للدفعة في الأعلى ثم أنشئ مسودة الدفع.,SIG pages
+Service invoice,فاتورة خدمة,SIG pages
+Service item,صنف الخدمة,SIG pages
+Submit {0} for {1} SAR?,اعتماد {0} بمبلغ {1} ريال؟,SIG pages
+Question for the warehouse,سؤال للمستودع,SIG pages
+Sent to the warehouse,أُرسل إلى المستودع,SIG pages
+Why will the rest never be billed?,لماذا لن يُفوتر الباقي أبداً؟,SIG pages
+"Invoices from the SIG F group and uploads. Check each against its image, pair its lines with the receipts, then make and submit the Purchase Invoice.",فواتير مجموعة SIG F والمرفوعة. راجع كل فاتورة مع صورتها، وطابق أسطرها مع الاستلامات، ثم أنشئ فاتورة الشراء واعتمدها.,SIG pages
+Would post automatically (test),كانت سترحّل تلقائياً (تجربة),SIG pages
+Waiting for invoice,بانتظار الفاتورة
+Invoice found,وُجدت فاتورة
+Invoice posted,الفاتورة مرحّلة
+Supplier invoices received,فواتير المورد المستلمة
+No invoice received from this supplier yet.,لم تصل فاتورة من هذا المورد بعد.
+Upload invoice,رفع فاتورة
+Stop waiting,إيقاف الانتظار
+Wait for invoice,انتظار الفاتورة

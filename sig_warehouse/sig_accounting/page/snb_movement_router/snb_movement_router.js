@@ -3,7 +3,7 @@ frappe.pages['snb-movement-router'].on_page_load = function (wrapper) {
     const root = $('<main class="snb-router"></main>').appendTo(page.main), el = root[0];
     const esc = v => frappe.utils.escape_html(String(v == null ? '' : v));
     const api = 'sig_warehouse.sig_accounting.snb_movement_router.';
-    const tabs = {needs: __('Needs you'), confirm: __('Confirm'), drafts: __('Drafts'), posted: __('Posted'), deferred: __('Deferred'), tawal: __('Tawal'), financing: __('SNB financing')};
+    const tabs = {needs: __('Needs you'), confirm: __('Confirm'), drafts: __('Drafts'), posted: __('Posted'), deferred: __('Deferred'), invoice: __('Waiting for invoice'), tawal: __('Tawal'), financing: __('SNB financing')};
     const kinds = {SUPPLIER_PAYMENT: __('Supplier payment'), CUSTOMER_RECEIPT: __('Customer receipt'), EXPENSE_PAYMENT: __('Expense, no party'), UNKNOWN: __('Unclassified outgoing'),
         PETTY_CASH: __('Petty Cash'), EMPLOYEE: __('Employee'), OWN_TRANSFER: __('Own transfer'), SPECIALIST: __('Specialist workflow'),
         BANK_CHARGE: __('Bank charge'), OTHER: __('Other')};
@@ -99,14 +99,14 @@ frappe.pages['snb-movement-router'].on_page_load = function (wrapper) {
     async function loadOpenDocs(x) {
         const host = q('[data-open-docs]'), supplier = partyControl?.get_value();
         if (!host) return;
-        if (!supplier) { host.innerHTML = ''; return; }
+        if (!supplier) { closeInvoicePanel(); host.innerHTML = ''; return; }
         const amount = Math.abs(Number(x.amount || 0)), orderChosen = !!orderControl?.get_value();
         const flag = amount > (x.supply_threshold || 20000) && !orderChosen
             ? `<p class="snb-error">${__('Above SAR {0} (VAT included): a Purchase Order is expected for this supplier payment.', [Number(x.supply_threshold || 20000).toLocaleString()])}</p>` : '';
         let docs = state.openDocs[x.name + '|' + supplier];
         if (!docs) {
             try { docs = state.openDocs[x.name + '|' + supplier] = (await frappe.call({method: api + 'supplier_open_documents', args: {name: x.name, supplier}})).message; }
-            catch (e) { host.innerHTML = flag; return; }
+            catch (e) { closeInvoicePanel(); host.innerHTML = flag; return; }
         }
         if (partyControl?.get_value() !== supplier) return;
         const line = d => `<p>${d.exact ? '<strong>' : ''}${esc(d.doctype)} <a href="#" data-erp-doctype="${esc(d.doctype)}" data-erp-name="${esc(d.name)}">${esc(d.name)}</a> · ${esc(d.date)} · ${money(d.open ?? d.total)}${d.exact ? ' · ' + __('same amount') + '</strong>' : ''}`;
@@ -117,7 +117,39 @@ frappe.pages['snb-movement-router'].on_page_load = function (wrapper) {
         if (docs.orders?.length) parts.push(`<h5>${__('Open Purchase Orders')}</h5>${docs.orders.map(usable).join('')}`);
         if (docs.receipts?.length) parts.push(`<h5>${__('Receipts waiting to be billed')}</h5>${docs.receipts.map(hint).join('')}`);
         if (docs.restricted?.length) parts.push(`<p><small>${__('Not shown: you cannot read {0}.', [docs.restricted.join(', ')])}</small></p>`);
-        host.innerHTML = flag + (parts.join('') || `<p><small>${__('Nothing open for this supplier.')}</small></p>`);
+        closeInvoicePanel();
+        host.innerHTML = flag + (parts.join('') || `<p><small>${__('Nothing open for this supplier.')}</small></p>`) + '<div data-supplier-invoices></div>';
+        loadSupplierInvoices(x);
+    }
+    // The supplier's invoices from the Supplier Invoices inbox, and the same invoice panel as that page, under the card.
+    const inboxApi = 'sig_warehouse.sig_accounting.supplier_inbox.';
+    let invoicePanel = null;
+    const closeInvoicePanel = () => { if (invoicePanel) { invoicePanel.destroy(); invoicePanel = null; } };
+    const invoiceState = {New: __('Invoice found'), 'Draft Created': __('Draft Purchase Invoice'), Submitted: __('Invoice posted')};
+    async function loadSupplierInvoices(x) {
+        let r;
+        try { r = (await frappe.call({method: inboxApi + 'for_movement', type: 'POST', args: {movement: x.name}})).message; } catch (e) { return; }
+        const box = q('[data-supplier-invoices]');
+        if (!box || selected()?.name !== x.name) return;
+        const items = r.items || [];
+        const rows = items.map(i => `<p>${i.rank === 2 ? '<strong>' : ''}<a href="#" data-open-invoice="${esc(i.name)}">${esc(i.invoice_number || i.name)}</a> · ${esc(i.invoice_date || '')} · ${money(i.total_amount)} · ${esc(invoiceState[i.status] || i.status)}${i.rank === 2 ? ' · ' + __('same amount') + '</strong>' : ''}</p>`).join('');
+        box.innerHTML = `<h5>${__('Supplier invoices received')}</h5>${rows || `<p><small>${__('No invoice received from this supplier yet.')}</small></p>`}
+            <p>${r.can_upload ? `<button class="btn btn-xs btn-default" data-upload-invoice>${__('Upload invoice')}</button> ` : ''}${x.waiting_for_invoice ? `<button class="btn btn-xs btn-default" data-wait-invoice="0">${__('Stop waiting')}</button>` : !x.erp_document ? `<button class="btn btn-xs btn-default" data-wait-invoice="1">${__('Wait for invoice')}</button>` : ''}</p><div data-invoice-panel></div>`;
+        const best = items.find(i => i.rank === 2) || (items.length === 1 ? items[0] : null);
+        if (best) openInvoice(x, best.name);
+    }
+    async function openInvoice(x, name) {
+        await frappe.require(['/assets/sig_warehouse/js/sig_invoice_panel.js', '/assets/sig_warehouse/css/sig_invoice_panel.css']);
+        const host = q('[data-invoice-panel]');
+        if (!host || selected()?.name !== x.name) return;
+        closeInvoicePanel();
+        invoicePanel = window.sig_invoice_panel.mount(host, {name, movement: x.name, layout: 'stack', onChange: (kind, result) => {
+            if (!['draft', 'submitted', 'linked'].includes(kind)) return;
+            Object.keys(state.openDocs).filter(k => k.startsWith(x.name + '|')).forEach(k => delete state.openDocs[k]);
+            // A posted invoice becomes this payment's reference; "Create draft" then makes the Payment Entry as before.
+            if (kind === 'submitted' && result?.purchase_invoice && invoiceControl) { orderControl?.set_value(''); invoiceControl.set_value(result.purchase_invoice); }
+            loadOpenDocs(x);
+        }});
     }
     function actions(x) {
         if (x.decision_type === 'PICK_DOCUMENT') {
@@ -153,6 +185,7 @@ frappe.pages['snb-movement-router'].on_page_load = function (wrapper) {
     }
     function renderCard() {
         const x = selected(), c = q('[data-card]');
+        closeInvoicePanel();
         partyControl = null; invoiceControl = null; orderControl = null; employeeControl = null; custodyControl = null; counterpartyControl = null;
         if (!x) { c.innerHTML = `<p>${__('Select a movement.')}</p>`; return; }
         const feeRows = (x.fees || []), feeTotal = feeRows.reduce((sum, f) => sum + Math.abs(Number(f.amount || 0)), 0);
@@ -487,6 +520,15 @@ frappe.pages['snb-movement-router'].on_page_load = function (wrapper) {
         const current = partyControl?.get_value();
         // On a Journal Entry the type picks the expense account, unless Finance already chose a different one.
         if (partyControl && partyControl.df.options === 'Account' && next && (!current || current === previous)) partyControl.set_value(next);
+    });
+    root.on('click', '[data-open-invoice]', function (e) { e.preventDefault(); const x = selected(); if (x) openInvoice(x, this.dataset.openInvoice); });
+    root.on('click', '[data-wait-invoice]', function () { act('wait_for_invoice', {waiting: Number(this.dataset.waitInvoice)}); });
+    root.on('click', '[data-upload-invoice]', () => {
+        const x = selected();
+        if (!x) return;
+        new frappe.ui.FileUploader({allow_multiple: false, restrictions: {allowed_file_types: ['.pdf', '.jpg', '.jpeg', '.png']}, make_attachments_public: false,
+            on_success: (file) => frappe.call({method: inboxApi + 'add_upload', type: 'POST', args: {file_url: file.file_url, supplier: partyControl?.get_value() || '', movement: x.name}})
+                .then(r => loadSupplierInvoices(x).then(() => openInvoice(x, r.message.name)))});
     });
     root.on('click', '[data-use-doc]', function () {
         const [doctype, name] = this.dataset.useDoc.split('|');
