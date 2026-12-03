@@ -1,0 +1,20 @@
+{
+ "content": null,
+ "creation": "2026-12-03 00:00:00.000000",
+ "docstatus": 0,
+ "idx": 0,
+ "modified": "2026-12-03 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SIG Accounting",
+ "name": "supplier-invoice-inbox",
+ "owner": "Administrator",
+ "page_name": "supplier-invoice-inbox",
+ "roles": [
+  {"role": "System Manager"},
+  {"role": "Accounts User"},
+  {"role": "Accounts Manager"}
+ ],
+ "standard": "Yes",
+ "title": "Supplier Invoices",
+ "doctype": "Page"
+}
