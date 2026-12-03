@@ -1,5 +1,6 @@
 frappe.pages['snb-movement-router'].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({parent: wrapper, title: __('Bank Router'), single_column: true});
+    page.add_inner_button(__('Supplier Invoices', null, 'SIG pages'), () => frappe.set_route('supplier-invoice-inbox'));
     const root = $('<main class="snb-router"></main>').appendTo(page.main), el = root[0];
     const esc = v => frappe.utils.escape_html(String(v == null ? '' : v));
     const api = 'sig_warehouse.sig_accounting.snb_movement_router.';

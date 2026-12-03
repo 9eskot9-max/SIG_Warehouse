@@ -16,3 +16,4 @@ class SIGSupplierInvoiceInbox(Document):
 
     def after_insert(self):
         supplier_inbox.resurface_waiting(self)
+        supplier_inbox.keep_media(self)

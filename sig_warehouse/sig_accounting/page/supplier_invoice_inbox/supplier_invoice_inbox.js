@@ -19,7 +19,8 @@ frappe.pages['supplier-invoice-inbox'].on_page_load = async function (wrapper) {
     root.html(`<header class="sig-si-header"><div><h1>${t('Supplier Invoices')}</h1>
         <p>${t('Invoices from the SIG F group and uploads. Check each against its image, pair its lines with the receipts, then make and submit the Purchase Invoice.')}</p></div>
         <div><button type="button" class="sig-si-ghost" data-upload><i class="fa fa-upload"></i> ${t('Upload invoice')}</button>
-        <button type="button" class="sig-si-ghost" data-reload>${t('Reload')}</button></div></header>
+        <button type="button" class="sig-si-ghost" data-reload>${t('Reload')}</button>
+        <a class="sig-si-ghost" href="/app/snb-movement-router">${t('Bank Router')}</a></div></header>
         <div class="sig-si-chips"></div><div class="sig-si-work"><nav class="sig-si-queue"></nav><div data-panel></div></div>`);
 
     // "No receipt or order chosen" is the normal matching step, not an exception.
@@ -53,15 +54,21 @@ frappe.pages['supplier-invoice-inbox'].on_page_load = async function (wrapper) {
             : `<div class="sig-si-empty">${t('Nothing here.')}</div>`;
         showCurrent();
     }
+    // Position in the visible queue; recomputed on every render, so a filter change cannot leave it stale.
+    function nav() {
+        const rows = visible(), i = rows.findIndex((r) => r.name === S.current);
+        return `<button type="button" class="btn btn-default btn-xs" data-step="-1" ${i <= 0 ? 'disabled' : ''}>←</button>
+            <span>${i + 1} / ${rows.length}</span><button type="button" class="btn btn-default btn-xs" data-step="1" ${i >= rows.length - 1 ? 'disabled' : ''}>→</button>`;
+    }
     function showCurrent() {
-        if (S.panel && S.panel.name === S.current) return;  // same invoice: keep the panel (and its zoom)
+        if (S.panel && S.panel.name === S.current) {  // same invoice: keep the panel (and its zoom)
+            const n = q('[data-nav]'); if (n) n.innerHTML = nav();
+            return;
+        }
         if (S.panel) S.panel.destroy();
         S.panel = null;
         const host = q('[data-panel]');
         if (!S.current) { host.className = ''; host.innerHTML = `<div class="sig-si-empty">${t('No invoice selected.')}</div>`; return; }
-        const rows = visible(), i = rows.findIndex((r) => r.name === S.current);
-        const nav = `<button type="button" class="btn btn-default btn-xs" data-step="-1" ${i <= 0 ? 'disabled' : ''}>←</button>
-            <span>${i + 1} / ${rows.length}</span><button type="button" class="btn btn-default btn-xs" data-step="1" ${i >= rows.length - 1 ? 'disabled' : ''}>→</button>`;
         S.panel = panelApi.mount(host, {name: S.current, nav, onChange: () => load()});
     }
     function step(d) {

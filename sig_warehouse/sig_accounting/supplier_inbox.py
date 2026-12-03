@@ -574,7 +574,10 @@ def resolve_on_insert(doc, method=None):
     if not doc.supplier:
         doc.supplier = supplier_by_vat(doc.supplier_vat_number)
     if doc.supplier and not doc.get("receipts") and not doc.purchase_order:
-        basis = rules.suggested_basis(doc.total_amount, doc.vat_amount, _open_docs(doc.supplier, doc.total_amount))
+        try:
+            basis = rules.suggested_basis(doc.total_amount, doc.vat_amount, _open_docs(doc.supplier, doc.total_amount))
+        except frappe.PermissionError:
+            return  # the sending user cannot read receipts or orders: the reviewer picks them in the panel
         if basis and basis[0] == "Purchase Receipt":
             doc.append("receipts", {"purchase_receipt": basis[1]})
         elif basis:
@@ -595,3 +598,37 @@ def resurface_waiting(doc, method=None):
         r["counterparty_supplier"] = cp_supplier.get(r.counterparty)
         if rules.bank_match_rank(doc.as_dict(), r) == 2:
             release_waiting(r.name, {"invoice_arrived": doc.name})
+
+
+def keep_media(doc, method=None):
+    """WhatsApp media links expire: copy them into private ERP files after the insert commits."""
+    if doc.channel == "WhatsApp" and (doc.source_media_url or doc.extra_pages):
+        frappe.enqueue("sig_warehouse.sig_accounting.supplier_inbox.copy_media", name=doc.name, enqueue_after_commit=True)
+
+
+def copy_media(name):
+    """Fetch each page from the approved WhatsApp media host (pc_archive's checked downloader) into a private File on the record.
+
+    The original link stays in source_media_url for provenance; the viewer reads attachment and extra_pages.
+    """
+    from sig_warehouse.sig_warehouse.pc_archive import _allowed_source_url, _download_source
+    doc = frappe.get_doc(DOCTYPE, name)
+    pages = [u for u in [doc.attachment or doc.source_media_url] + (doc.extra_pages or "").split() if u]
+    kept = []
+    for n, url in enumerate(pages):
+        if not _allowed_source_url(url):
+            kept.append(url)  # already an ERP file, or a host we do not fetch from
+            continue
+        try:
+            raw, mime = _download_source(url)
+        except Exception:
+            frappe.log_error(title=f"Supplier invoice media not copied: {name}", message=frappe.get_traceback())
+            kept.append(url)
+            continue
+        ext = {"image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf"}[mime]
+        f = frappe.get_doc({"doctype": "File", "file_name": f"{name}-{n + 1}.{ext}", "content": raw, "is_private": 1,
+                            "attached_to_doctype": DOCTYPE, "attached_to_name": name})
+        f.insert(ignore_permissions=True)  # a system copy of media already on the record; reading it follows the record's own read permission
+        kept.append(f.file_url)
+    if kept:
+        frappe.db.set_value(DOCTYPE, name, {"attachment": kept[0], "extra_pages": "\n".join(kept[1:])}, update_modified=False)

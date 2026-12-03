@@ -28,7 +28,7 @@
             callback: (r) => resolve(r.message), error: (r) => reject(r)}));
     }
 
-    // opts: {name, movement (router line), layout: 'columns' | 'stack', nav (html placed first in the viewer bar), onChange(kind, result)}
+    // opts: {name, movement (router line), layout: 'columns' | 'stack', nav (html, or a function returning it, placed first in the viewer bar), onChange(kind, result)}
     function mount(el, opts) {
         const P = {d: null, view: {s: 1, x: 0, y: 0, r: 0, mode: 'page'}, alive: true};
         const q = (s) => el.querySelector(s);
@@ -52,7 +52,7 @@
             P.page = Math.min(P.page || 0, files.length - 1);
             const url = files[P.page], pdf = isPdf({mime_type: P.page ? '' : x.mime_type, source_media_url: url});
             const pageNav = files.length > 1 ? files.map((u, i) => `<button type="button" class="btn btn-xs ${i === P.page ? 'btn-primary' : 'btn-default'}" data-page="${i}">${t('Page')} ${i + 1}</button>`).join('') : '';
-            q('.sig-si-photo-wrap').innerHTML = `<div class="sig-si-nav">${opts.nav || ''}${pageNav}
+            q('.sig-si-photo-wrap').innerHTML = `<div class="sig-si-nav"><span data-nav>${typeof opts.nav === 'function' ? opts.nav() : opts.nav || ''}</span>${pageNav}
                 ${pdf ? '' : `<button type="button" class="btn btn-default btn-xs" data-z="out">−</button><button type="button" class="btn btn-default btn-xs" data-z="in">+</button>
                 <button type="button" class="btn btn-default btn-xs" data-z="mode">${t('Fit width')}</button><button type="button" class="btn btn-default btn-xs" data-z="rot">⟳</button>`}
                 <span class="sig-si-sp"></span>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t('Open file')}</a>` : ''}

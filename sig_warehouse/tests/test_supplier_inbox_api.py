@@ -128,3 +128,32 @@ def test_draft_bills_only_paired_lines_at_invoice_price(api, monkeypatch):
     doc.lines = [Row(description="Freight", qty=1, rate=300, amount=300, pr_detail=None)]
     with pytest.raises(ValueError):
         api._make_draft(doc)
+
+
+def test_copy_media_keeps_whatsapp_pages_as_private_files(api, monkeypatch):
+    archive = types.ModuleType("sig_warehouse.sig_warehouse.pc_archive")
+    archive._allowed_source_url = lambda url: url.startswith("https://cdn.cdnydm.com/")
+
+    def download(url):
+        if url.endswith("gone.jpg"):
+            raise ValueError("expired")
+        return b"\xff\xd8\xff", "image/jpeg"
+    archive._download_source = download
+    monkeypatch.setitem(sys.modules, archive.__name__, archive)
+    files, saved, logged = [], {}, []
+    doc = Doc(name="WA-7", attachment=None, source_media_url="https://cdn.cdnydm.com/a.jpg",
+              extra_pages="https://cdn.cdnydm.com/gone.jpg\n/private/files/x.pdf")
+
+    class File(Row):
+        def insert(self, ignore_permissions=False):
+            self["file_url"] = "/private/files/" + self["file_name"]
+            files.append(self)
+    api.frappe.get_doc = lambda d, n=None: doc if n else File(d)
+    api.frappe.log_error = lambda **kw: logged.append(kw)
+    api.frappe.get_traceback = lambda: ""
+    api.frappe.db = types.SimpleNamespace(set_value=lambda dt, name, values, update_modified=True: saved.update(values))
+    api.copy_media("WA-7")
+    assert [f["file_name"] for f in files] == ["WA-7-1.jpg"] and files[0]["attached_to_name"] == "WA-7" and files[0]["is_private"] == 1
+    # The expired page keeps its link (logged), the ERP file is left as it is.
+    assert saved == {"attachment": "/private/files/WA-7-1.jpg", "extra_pages": "https://cdn.cdnydm.com/gone.jpg\n/private/files/x.pdf"}
+    assert len(logged) == 1
