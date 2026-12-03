@@ -130,30 +130,45 @@ def test_draft_bills_only_paired_lines_at_invoice_price(api, monkeypatch):
         api._make_draft(doc)
 
 
-def test_copy_media_keeps_whatsapp_pages_as_private_files(api, monkeypatch):
+def _archive_env(api, monkeypatch, fail_on=None):
     archive = types.ModuleType("sig_warehouse.sig_warehouse.pc_archive")
-    archive._allowed_source_url = lambda url: url.startswith("https://cdn.cdnydm.com/")
+    stored = []
 
     def download(url):
-        if url.endswith("gone.jpg"):
-            raise ValueError("expired")
-        return b"\xff\xd8\xff", "image/jpeg"
-    archive._download_source = download
-    monkeypatch.setitem(sys.modules, archive.__name__, archive)
-    files, saved, logged = [], {}, []
-    doc = Doc(name="WA-7", attachment=None, source_media_url="https://cdn.cdnydm.com/a.jpg",
-              extra_pages="https://cdn.cdnydm.com/gone.jpg\n/private/files/x.pdf")
+        if url == fail_on:
+            raise ValueError("Receipt image could not be fetched from its source.")
+        return b"JPEG" + url.encode(), "image/jpeg"
 
-    class File(Row):
-        def insert(self, ignore_permissions=False):
-            self["file_url"] = "/private/files/" + self["file_name"]
-            files.append(self)
-    api.frappe.get_doc = lambda d, n=None: doc if n else File(d)
-    api.frappe.log_error = lambda **kw: logged.append(kw)
-    api.frappe.get_traceback = lambda: ""
-    api.frappe.db = types.SimpleNamespace(set_value=lambda dt, name, values, update_modified=True: saved.update(values))
-    api.copy_media("WA-7")
-    assert [f["file_name"] for f in files] == ["WA-7-1.jpg"] and files[0]["attached_to_name"] == "WA-7" and files[0]["is_private"] == 1
-    # The expired page keeps its link (logged), the ERP file is left as it is.
-    assert saved == {"attachment": "/private/files/WA-7-1.jpg", "extra_pages": "https://cdn.cdnydm.com/gone.jpg\n/private/files/x.pdf"}
-    assert len(logged) == 1
+    def store(folder, year, month, source_id, raw, mime):
+        stored.append((folder, year, month, source_id))
+        return f"https://sigtele.com/pc-archive/files/Cases/{folder}/{year}/{month}/{source_id}.plain.enc", "ab" * 32
+    archive._download_source, archive.store_media = download, store
+    monkeypatch.setitem(sys.modules, archive.__name__, archive)
+    saved, commits = {}, []
+    api.frappe.db = types.SimpleNamespace(set_value=lambda dt, name, values, update_modified=True: saved.update(values),
+                                          commit=lambda: commits.append(1))
+    return stored, saved, commits
+
+
+def test_archive_sends_every_whatsapp_page_to_the_vps(api, monkeypatch):
+    stored, saved, _ = _archive_env(api, monkeypatch)
+    api.getdate = lambda d: "2026-11-20"
+    doc = Doc(name="WA-7", channel="WhatsApp", received_at="2026-11-20 10:00:00", attachment=None, archive_status=None,
+              source_media_url="https://cdn.cdnydm.com/a.jpg", extra_pages="https://cdn.cdnydm.com/b.jpg")
+    doc.update = lambda values: dict.update(doc, values)
+    api._archive(doc)
+    assert stored == [("Supplier-Invoices", "2026", "11", "WA-7-p1"), ("Supplier-Invoices", "2026", "11", "WA-7-p2")]
+    assert saved["archive_status"] == "Archived" and saved["archive_pages"].splitlines()[1] ==         "ab" * 32 + " https://sigtele.com/pc-archive/files/Cases/Supplier-Invoices/2026/11/WA-7-p2.plain.enc"
+    api._archive(doc)  # already archived: nothing is sent again
+    assert len(stored) == 2
+
+
+def test_archive_failure_is_saved_and_blocks(api, monkeypatch):
+    stored, saved, commits = _archive_env(api, monkeypatch, fail_on="https://cdn.cdnydm.com/b.jpg")
+    api.getdate = lambda d: "2026-11-20"
+    doc = Doc(name="WA-8", channel="WhatsApp", received_at="2026-11-20 10:00:00", attachment=None, archive_status=None,
+              source_media_url="https://cdn.cdnydm.com/a.jpg", extra_pages="https://cdn.cdnydm.com/b.jpg")
+    with pytest.raises(ValueError, match="could not be fetched"):
+        api._archive(doc)
+    assert saved["archive_status"] == "Failed" and "could not be fetched" in saved["archive_error"] and commits == [1]
+    assert "archive_pages" not in saved  # a half-archived invoice is not recorded as archived

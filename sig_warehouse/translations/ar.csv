@@ -1362,3 +1362,7 @@ Lines total,مجموع الأسطر,SIG pages
 Add line,إضافة سطر,SIG pages
 "A line not on a receipt (freight, labour) is left off the draft; add it on the Purchase Invoice form.",السطر غير الموجود في استلام (نقل، عمالة) لا يدخل المسودة؛ أضفه في نموذج فاتورة الشراء.,SIG pages
 PO / delivery note on invoice,أمر الشراء / سند التسليم في الفاتورة,SIG pages
+Archived,مؤرشفة,SIG pages
+Archive failed,فشلت الأرشفة,SIG pages
+Not archived yet,لم تؤرشف بعد,SIG pages
+Archive now,أرشفة الآن,SIG pages

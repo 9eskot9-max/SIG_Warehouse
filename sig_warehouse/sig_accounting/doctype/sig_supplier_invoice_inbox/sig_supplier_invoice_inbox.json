@@ -28,6 +28,9 @@
   "source_media_url",
   "mime_type",
   "extra_pages",
+  "archive_status",
+  "archive_pages",
+  "archive_error",
   "attachment",
   "source_row_url",
   "message_text",
@@ -134,6 +137,29 @@
    "label": "More pages (links)",
    "read_only": 1,
    "description": "Later pages of the same invoice sent as separate photos, one link per line."
+  },
+  {
+   "fieldname": "archive_status",
+   "fieldtype": "Select",
+   "label": "Archive",
+   "options": "\nArchived\nFailed",
+   "read_only": 1,
+   "description": "WhatsApp pages are kept in the SIG VPS archive, like petty-cash receipts: the media links expire."
+  },
+  {
+   "fieldname": "archive_pages",
+   "fieldtype": "Small Text",
+   "label": "Archived pages",
+   "read_only": 1,
+   "hidden": 1,
+   "description": "One line per page: checksum and archive locator."
+  },
+  {
+   "fieldname": "archive_error",
+   "fieldtype": "Small Text",
+   "label": "Archive error",
+   "read_only": 1,
+   "depends_on": "eval:doc.archive_status=='Failed'"
   },
   {
    "fieldname": "attachment",

@@ -39,3 +39,27 @@ def test_archive_reads_plain_and_legacy_encrypted_receipts(archive, monkeypatch,
     doc.archive_sha256 = "0" * 64
     with pytest.raises(ValueError, match="checksum"):
         archive._read_archive(doc, None, "https://sigtele.com/pc-archive", "token", cipher)
+
+
+def test_store_media_uploads_and_reads_back(archive, monkeypatch):
+    raw = b"%PDF-supplier invoice"
+    digest = hashlib.sha256(raw).hexdigest()
+    locator = "https://sigtele.com/pc-archive/files/Cases/Supplier-Invoices/2026/11/WA-7-p1.plain.enc"
+    calls = []
+
+    class Response:
+        def __init__(self, method): self.method, self.status_code = method, 200
+        def json(self): return {"ok": True, "content_sha256": digest, "locator": locator}
+        def iter_content(self, _): return [raw]
+        def close(self): pass
+
+    def request(method, url, token, **kw):
+        calls.append((method, url, kw.get("params")))
+        return Response(method)
+    monkeypatch.setattr(archive, "_request", request)
+    monkeypatch.setattr(archive, "_archive_config", lambda: ("https://sigtele.com/pc-archive", "token", Fernet(Fernet.generate_key())))
+    assert archive.store_media("Supplier-Invoices", "2026", "11", "WA-7-p1", raw, "application/pdf") == (locator, digest)
+    assert calls[0][2]["employee"] == "Supplier-Invoices" and calls[0][2]["filename"] == "WA-7-p1.plain.enc"
+    assert [c[0] for c in calls] == ["POST", "GET"]  # uploaded, then read back
+    with pytest.raises(ValueError, match="checksum"):
+        archive.store_media("Supplier-Invoices", "2026", "11", "WA-7-p1", raw + b"x", "application/pdf")

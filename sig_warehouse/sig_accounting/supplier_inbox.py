@@ -19,7 +19,7 @@ FIELDS = ["name", "modified", "status", "channel", "received_at", "sender", "con
           "mime_type", "attachment", "source_row_url", "message_text", "supplier_name_ocr", "supplier_vat_number",
           "invoice_number", "invoice_date", "subtotal", "vat_amount", "total_amount", "item_summary", "supplier",
           "purchase_order", "purchase_invoice", "bank_movement", "notes", "po_reference", "line_flags", "extra_pages", "shadow_auto",
-          "shadow_reason"]
+          "shadow_reason", "archive_status", "archive_error"]
 LINE_FIELDS = ("description", "qty", "uom", "rate", "amount")
 EDITABLE = ("supplier", "purchase_order", "invoice_number", "invoice_date", "supplier_vat_number", "vat_amount",
             "total_amount", "notes")
@@ -417,6 +417,8 @@ def submit_invoice(name, expected_modified, movement=None):
         frappe.throw(_("Create the draft Purchase Invoice first."))
     pi = frappe.get_doc("Purchase Invoice", doc.purchase_invoice)
     pi.check_permission("submit")
+    if doc.channel == "WhatsApp":
+        _archive(doc)  # like a petty-cash confirmation: never post against an invoice image that is not archived
     if pi.docstatus != 0:
         frappe.throw(_("This Purchase Invoice is not a draft any more."))
     held = rules.MANAGER_ONLY.intersection(_line_reasons(doc))
@@ -600,35 +602,75 @@ def resurface_waiting(doc, method=None):
             release_waiting(r.name, {"invoice_arrived": doc.name})
 
 
+ARCHIVE_FOLDER = "Supplier-Invoices"
+
+
+def _pages(doc):
+    return [u for u in [doc.attachment or doc.source_media_url] + (doc.extra_pages or "").split() if u]
+
+
 def keep_media(doc, method=None):
-    """WhatsApp media links expire: copy them into private ERP files after the insert commits."""
-    if doc.channel == "WhatsApp" and (doc.source_media_url or doc.extra_pages):
-        frappe.enqueue("sig_warehouse.sig_accounting.supplier_inbox.copy_media", name=doc.name, enqueue_after_commit=True)
+    """WhatsApp media links expire: archive the pages to the VPS, as petty-cash receipts are, once the insert commits."""
+    if doc.channel == "WhatsApp" and _pages(doc):
+        frappe.enqueue("sig_warehouse.sig_accounting.supplier_inbox.archive_media", name=doc.name, enqueue_after_commit=True)
 
 
-def copy_media(name):
-    """Fetch each page from the approved WhatsApp media host (pc_archive's checked downloader) into a private File on the record.
+def archive_media(name):
+    """Background job. A failure is saved on the record (Archive now retries) rather than lost with the job's rollback."""
+    try:
+        _archive(frappe.get_doc(DOCTYPE, name))
+    except Exception:
+        frappe.log_error(title=f"Supplier invoice not archived: {name}", message=frappe.get_traceback())
 
-    The original link stays in source_media_url for provenance; the viewer reads attachment and extra_pages.
+
+def _archive(doc):
+    """Every page to the SIG VPS archive (pc_archive: approved media host, 10 MB, JPEG/PNG/PDF, upload read back by checksum).
+
+    Raises when a page fails, after saving the failure, so a Purchase Invoice is never submitted against an unarchived invoice.
     """
-    from sig_warehouse.sig_warehouse.pc_archive import _allowed_source_url, _download_source
-    doc = frappe.get_doc(DOCTYPE, name)
-    pages = [u for u in [doc.attachment or doc.source_media_url] + (doc.extra_pages or "").split() if u]
-    kept = []
-    for n, url in enumerate(pages):
-        if not _allowed_source_url(url):
-            kept.append(url)  # already an ERP file, or a host we do not fetch from
-            continue
-        try:
+    from sig_warehouse.sig_warehouse.pc_archive import _download_source, store_media
+    if doc.archive_status == "Archived":
+        return
+    year, month = str(getdate(doc.received_at or now_datetime()))[:7].split("-")
+    saved = []
+    try:
+        for n, url in enumerate(_pages(doc)):
             raw, mime = _download_source(url)
-        except Exception:
-            frappe.log_error(title=f"Supplier invoice media not copied: {name}", message=frappe.get_traceback())
-            kept.append(url)
-            continue
-        ext = {"image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf"}[mime]
-        f = frappe.get_doc({"doctype": "File", "file_name": f"{name}-{n + 1}.{ext}", "content": raw, "is_private": 1,
-                            "attached_to_doctype": DOCTYPE, "attached_to_name": name})
-        f.insert(ignore_permissions=True)  # a system copy of media already on the record; reading it follows the record's own read permission
-        kept.append(f.file_url)
-    if kept:
-        frappe.db.set_value(DOCTYPE, name, {"attachment": kept[0], "extra_pages": "\n".join(kept[1:])}, update_modified=False)
+            saved.append(" ".join(reversed(store_media(ARCHIVE_FOLDER, year, month, f"{doc.name}-p{n + 1}", raw, mime))))
+        if not saved:
+            frappe.throw(_("No WhatsApp page to archive."))
+        values = {"archive_status": "Archived", "archive_pages": "\n".join(saved), "archive_error": ""}
+    except Exception as exc:
+        values = {"archive_status": "Failed", "archive_error": (str(exc).strip() or "Archive failed.")[:2000]}
+        frappe.db.set_value(DOCTYPE, doc.name, values, update_modified=False)
+        frappe.db.commit()  # keep the failure evidence even though the caller's request fails
+        raise
+    frappe.db.set_value(DOCTYPE, doc.name, values, update_modified=False)
+    doc.update(values)
+
+
+@frappe.whitelist(methods=["POST"])
+def archive_now(name):
+    """Retry the VPS archive for a WhatsApp invoice (Finance, write)."""
+    _require("write")
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("write")
+    if doc.channel != "WhatsApp":
+        frappe.throw(_("Only WhatsApp invoices are archived; uploads are kept in ERP."))
+    _archive(doc)
+    return {"archive_status": doc.archive_status}
+
+
+@frappe.whitelist(methods=["POST"])
+def page_media(name, page=0):
+    """One archived page for the viewer. The browser never sees the VPS token; the record's own read permission applies."""
+    _require()
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("read")
+    pages = (doc.archive_pages or "").splitlines() if doc.archive_status == "Archived" else []
+    n = int(page or 0)
+    if not 0 <= n < len(pages):
+        frappe.throw(_("This page is not archived."))
+    sha256, locator = pages[n].split(" ", 1)
+    from sig_warehouse.sig_warehouse.pc_archive import read_media
+    return read_media(locator, sha256)

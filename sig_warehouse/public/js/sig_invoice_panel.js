@@ -46,16 +46,32 @@
         }
 
         // ---- viewer: fit page by default; fit width, zoom, rotate, drag ----
-        function viewer() {
+        async function viewer() {
             // Pages of one invoice sent as separate photos: page 1 is the main file, the rest come from extra_pages.
             const x = P.d.doc, files = [x.attachment || x.source_media_url].concat(String(x.extra_pages || '').split(/\s+/).map((u) => u.trim()).filter(Boolean));
             P.page = Math.min(P.page || 0, files.length - 1);
-            const url = files[P.page], pdf = isPdf({mime_type: P.page ? '' : x.mime_type, source_media_url: url});
+            let url = files[P.page], mime = P.page ? '' : x.mime_type;
+            // Archived WhatsApp pages come from the SIG VPS through ERP (the media links expire); the link is the fallback.
+            if (x.archive_status === 'Archived') {
+                const page = P.page;
+                try {
+                    const m = await call('page_media', {name: opts.name, page});
+                    if (!P.alive || page !== P.page) return;
+                    if (!m || !['image/jpeg', 'image/png', 'application/pdf'].includes(m.mime_type) || !/^[A-Za-z0-9+/=]+$/.test(m.data || '')) throw new Error('invalid');
+                    if (P.blob) URL.revokeObjectURL(P.blob);
+                    url = P.blob = URL.createObjectURL(new Blob([Uint8Array.from(atob(m.data), (ch) => ch.charCodeAt(0))], {type: m.mime_type}));
+                    mime = m.mime_type;
+                } catch (e) { if (!P.alive) return; }
+            }
+            const pdf = isPdf({mime_type: mime, source_media_url: url});
+            const archive = x.channel !== 'WhatsApp' ? '' : x.archive_status === 'Archived' ? `<span class="sig-si-tag is-ok">${t('Archived')}</span>`
+                : `<span class="sig-si-tag ${x.archive_status === 'Failed' ? 'is-bad' : ''}" title="${esc(x.archive_error || '')}">${x.archive_status === 'Failed' ? t('Archive failed') : t('Not archived yet')}</span>
+                   <button type="button" class="btn btn-default btn-xs" data-archive>${t('Archive now')}</button>`;
             const pageNav = files.length > 1 ? files.map((u, i) => `<button type="button" class="btn btn-xs ${i === P.page ? 'btn-primary' : 'btn-default'}" data-page="${i}">${t('Page')} ${i + 1}</button>`).join('') : '';
             q('.sig-si-photo-wrap').innerHTML = `<div class="sig-si-nav"><span data-nav>${typeof opts.nav === 'function' ? opts.nav() : opts.nav || ''}</span>${pageNav}
                 ${pdf ? '' : `<button type="button" class="btn btn-default btn-xs" data-z="out">−</button><button type="button" class="btn btn-default btn-xs" data-z="in">+</button>
                 <button type="button" class="btn btn-default btn-xs" data-z="mode">${t('Fit width')}</button><button type="button" class="btn btn-default btn-xs" data-z="rot">⟳</button>`}
-                <span class="sig-si-sp"></span>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t('Open file')}</a>` : ''}
+                <span class="sig-si-sp"></span>${archive} ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t('Open file')}</a>` : ''}
                 ${x.source_row_url ? ` · <a href="${esc(x.source_row_url)}" target="_blank" rel="noopener">${t('Intake row')}</a>` : ''}</div>
                 ${!url ? `<div class="sig-si-none">${t('No file is linked.')}</div>` : pdf ? `<iframe class="sig-si-pdf" src="${esc(url)}" title="${t('Invoice PDF')}"></iframe>`
                 : `<div class="sig-si-stage"><img src="${esc(url)}" alt="${t('Supplier invoice')}" draggable="false"></div>`}`;
@@ -272,6 +288,12 @@
         $(el).on('click', '[data-act]', function () { act(this.dataset.act); });
         $(el).on('click', '[data-z]', function () { zoom(this.dataset.z); });
         $(el).on('click', '[data-page]', function () { P.page = Number(this.dataset.page); viewer(); });
+        $(el).on('click', '[data-archive]', async function () {
+            this.disabled = true;
+            try { await call('archive_now', {name: opts.name}); frappe.show_alert({message: t('Archived'), indicator: 'green'}); }
+            catch (e) { /* the server message is shown; the failure is saved on the record */ }
+            if (P.alive) load(true);
+        });
         $(el).on('click', '[data-close-receipt]', function () {
             const pr = this.dataset.closeReceipt, x = P.d.doc;
             ask({fieldname: 'reason', fieldtype: 'Small Text', label: t('Why will the rest never be billed?'), reqd: 1}, `${t('Close')} ${pr}`,
@@ -280,7 +302,7 @@
         const onResize = () => layout();
         window.addEventListener('resize', onResize);
         load(true);
-        return {name: opts.name, zoom, reload: () => load(), destroy() { P.alive = false; $(el).off(); window.removeEventListener('resize', onResize); el.innerHTML = ''; }};
+        return {name: opts.name, zoom, reload: () => load(), destroy() { P.alive = false; if (P.blob) URL.revokeObjectURL(P.blob); $(el).off(); window.removeEventListener('resize', onResize); el.innerHTML = ''; }};
     }
 
     window.sig_invoice_panel = {mount, REASON, BLOCKING, reasonText, call};
