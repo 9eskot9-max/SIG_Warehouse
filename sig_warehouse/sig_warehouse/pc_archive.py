@@ -286,3 +286,39 @@ def archived_media(doc, employee):
     """Return an authorized receipt image from the private archive."""
     base, token, cipher = _archive_config()
     return _read_archive(doc, employee, base, token, cipher)
+
+
+def store_media(folder, year, month, source_id, raw, mime):
+    """Upload media that is not a PC receipt (e.g. supplier invoices) to the same VPS store, then verify it by read-back.
+
+    Same rules as receipts: plain object named by source ID, immutable per ID and checksum. Returns (locator, sha256).
+    """
+    base, token, cipher = _archive_config()
+    digest = hashlib.sha256(raw).hexdigest()
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", str(source_id or ""))
+    if not safe or safe in (".", "..") or len(safe) > 100:
+        frappe.throw("Source ID cannot be archived safely.")
+    params = {"employee": folder, "year": year, "month": month, "source_id": source_id,
+              "filename": safe + ".plain.enc", "content_sha256": digest, "mime_type": mime}
+    response = _request("POST", base + "/upload", token, params=params, data=raw, timeout=(8, 60))
+    try:
+        if response.status_code not in (200, 201):
+            frappe.throw("VPS refused a conflicting source ID." if response.status_code == 409
+                         else "VPS did not accept the archive upload.")
+        result = response.json()
+    except ValueError:
+        frappe.throw("VPS returned an invalid archive response.")
+    finally:
+        response.close()
+    if not result.get("ok") or result.get("content_sha256") != digest:
+        frappe.throw("VPS archive response did not verify the source checksum.")
+    locator = str(result.get("locator") or "")
+    read_media(locator, digest)  # read-back: the object must come back byte for byte
+    return locator, digest
+
+
+def read_media(locator, sha256):
+    """Read an archived object by locator and checksum (callers check who may see it)."""
+    import types
+    base, token, cipher = _archive_config()
+    return _read_archive(types.SimpleNamespace(sync_archive_locator=locator, archive_sha256=sha256), None, base, token, cipher)

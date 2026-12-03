@@ -1,0 +1,25 @@
+{
+ "doctype": "DocType",
+ "name": "SIG Supplier Invoice Receipt",
+ "module": "SIG Accounting",
+ "custom": 0,
+ "istable": 1,
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "creation": "2026-12-03 00:00:00.000000",
+ "modified": "2026-12-03 00:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "field_order": ["purchase_receipt"],
+ "fields": [
+  {
+   "fieldname": "purchase_receipt",
+   "fieldtype": "Link",
+   "label": "Purchase Receipt",
+   "options": "Purchase Receipt",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "permissions": []
+}

@@ -1,0 +1,382 @@
+{
+ "doctype": "DocType",
+ "name": "SIG Supplier Invoice Inbox",
+ "module": "SIG Accounting",
+ "custom": 0,
+ "istable": 0,
+ "autoname": "field:source_id",
+ "naming_rule": "By fieldname",
+ "title_field": "invoice_number",
+ "search_fields": "supplier,invoice_number",
+ "sort_field": "received_at",
+ "sort_order": "DESC",
+ "track_changes": 1,
+ "engine": "InnoDB",
+ "creation": "2026-12-03 00:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "field_order": [
+  "source_id",
+  "status",
+  "channel",
+  "cb_source",
+  "received_at",
+  "sender",
+  "conversation_label",
+  "sb_evidence",
+  "source_media_url",
+  "mime_type",
+  "extra_pages",
+  "archive_status",
+  "archive_pages",
+  "archive_error",
+  "attachment",
+  "source_row_url",
+  "message_text",
+  "sb_extracted",
+  "supplier_name_ocr",
+  "supplier_vat_number",
+  "invoice_number",
+  "invoice_date",
+  "cb_amounts",
+  "subtotal",
+  "vat_amount",
+  "total_amount",
+  "item_summary",
+  "po_reference",
+  "ocr_json",
+  "sb_lines",
+  "lines",
+  "pairing_manual",
+  "line_flags",
+  "sb_match",
+  "supplier",
+  "receipts",
+  "purchase_order",
+  "cb_match",
+  "purchase_invoice",
+  "bank_movement",
+  "sb_review",
+  "reviewed_by",
+  "reviewed_at",
+  "shadow_auto",
+  "shadow_reason",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "source_id",
+   "fieldtype": "Data",
+   "label": "Source ID",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "New\nDraft Created\nSubmitted\nRejected\nNot an Invoice",
+   "default": "New",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Select",
+   "label": "Channel",
+   "options": "WhatsApp\nEmail\nUpload",
+   "default": "WhatsApp",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cb_source",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "received_at",
+   "fieldtype": "Datetime",
+   "label": "Received",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sender",
+   "fieldtype": "Data",
+   "label": "Sender",
+   "read_only": 1
+  },
+  {
+   "fieldname": "conversation_label",
+   "fieldtype": "Data",
+   "label": "Group",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_evidence",
+   "fieldtype": "Section Break",
+   "label": "Evidence"
+  },
+  {
+   "fieldname": "source_media_url",
+   "fieldtype": "Small Text",
+   "label": "Invoice file link",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mime_type",
+   "fieldtype": "Data",
+   "label": "File type",
+   "read_only": 1
+  },
+  {
+   "fieldname": "extra_pages",
+   "fieldtype": "Small Text",
+   "label": "More pages (links)",
+   "read_only": 1,
+   "description": "Later pages of the same invoice sent as separate photos, one link per line."
+  },
+  {
+   "fieldname": "archive_status",
+   "fieldtype": "Select",
+   "label": "Archive",
+   "options": "\nArchived\nFailed",
+   "read_only": 1,
+   "description": "WhatsApp pages are kept in the SIG VPS archive, like petty-cash receipts: the media links expire."
+  },
+  {
+   "fieldname": "archive_pages",
+   "fieldtype": "Small Text",
+   "label": "Archived pages",
+   "read_only": 1,
+   "hidden": 1,
+   "description": "One line per page: checksum and archive locator."
+  },
+  {
+   "fieldname": "archive_error",
+   "fieldtype": "Small Text",
+   "label": "Archive error",
+   "read_only": 1,
+   "depends_on": "eval:doc.archive_status=='Failed'"
+  },
+  {
+   "fieldname": "attachment",
+   "fieldtype": "Attach",
+   "label": "Uploaded file",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_row_url",
+   "fieldtype": "Small Text",
+   "label": "Intake row",
+   "read_only": 1
+  },
+  {
+   "fieldname": "message_text",
+   "fieldtype": "Small Text",
+   "label": "Message text",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_extracted",
+   "fieldtype": "Section Break",
+   "label": "Extracted"
+  },
+  {
+   "fieldname": "supplier_name_ocr",
+   "fieldtype": "Data",
+   "label": "Supplier (as read)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "supplier_vat_number",
+   "fieldtype": "Data",
+   "label": "Supplier VAT number"
+  },
+  {
+   "fieldname": "invoice_number",
+   "fieldtype": "Data",
+   "label": "Invoice number",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "invoice_date",
+   "fieldtype": "Date",
+   "label": "Invoice date"
+  },
+  {
+   "fieldname": "cb_amounts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "subtotal",
+   "fieldtype": "Currency",
+   "label": "Subtotal",
+   "options": "SAR"
+  },
+  {
+   "fieldname": "vat_amount",
+   "fieldtype": "Currency",
+   "label": "VAT",
+   "options": "SAR"
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "label": "Total",
+   "options": "SAR",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "item_summary",
+   "fieldtype": "Small Text",
+   "label": "Items (as read)"
+  },
+  {
+   "fieldname": "po_reference",
+   "fieldtype": "Data",
+   "label": "PO / delivery note on invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ocr_json",
+   "fieldtype": "Long Text",
+   "label": "OCR result",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "sb_lines",
+   "fieldtype": "Section Break",
+   "label": "Invoice lines"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Invoice lines",
+   "options": "SIG Supplier Invoice Line",
+   "description": "Read from the invoice; corrected by the reviewer. Each line is paired with a receipt line, and the Purchase Invoice takes these quantities and prices."
+  },
+  {
+   "fieldname": "pairing_manual",
+   "fieldtype": "Check",
+   "label": "Paired by hand",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "line_flags",
+   "fieldtype": "Data",
+   "label": "Line checks",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_match",
+   "fieldtype": "Section Break",
+   "label": "Match"
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Supplier",
+   "options": "Supplier",
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "receipts",
+   "fieldtype": "Table MultiSelect",
+   "label": "Purchase Receipts",
+   "options": "SIG Supplier Invoice Receipt"
+  },
+  {
+   "fieldname": "purchase_order",
+   "fieldtype": "Link",
+   "label": "Purchase Order",
+   "options": "Purchase Order"
+  },
+  {
+   "fieldname": "cb_match",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "purchase_invoice",
+   "fieldtype": "Link",
+   "label": "Purchase Invoice",
+   "options": "Purchase Invoice",
+   "read_only": 1
+  },
+  {
+   "fieldname": "bank_movement",
+   "fieldtype": "Link",
+   "label": "Bank line",
+   "options": "SNB Movement Review",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_review",
+   "fieldtype": "Section Break",
+   "label": "Review"
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed by",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_at",
+   "fieldtype": "Datetime",
+   "label": "Reviewed at",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shadow_auto",
+   "fieldtype": "Check",
+   "label": "Would post automatically",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Test mode: marks invoices the future small-value automation would have submitted. Nothing is posted."
+  },
+  {
+   "fieldname": "shadow_reason",
+   "fieldtype": "Small Text",
+   "label": "Why not automatic",
+   "read_only": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1
+  }
+ ]
+}

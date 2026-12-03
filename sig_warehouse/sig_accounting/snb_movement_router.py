@@ -27,7 +27,10 @@ TABS = {
     "drafts": ["DRAFT_READY"],
     "posted": ["POSTED"],
     "deferred": ["DEFERRED", "PENDING"],
+    # Unposted supplier payments Finance parked until the supplier's invoice arrives (review_status, not engine state).
+    "invoice": ["NEEDS_YOU", "DEFERRED", "PENDING"],
 }
+WAITING = "DEFERRED"  # review_status of a line waiting for its invoice; the engine never writes review_status
 PARTY_DOCTYPES = {"Customer", "Supplier"}
 PARTY_LABEL = {"Customer": "customer_name", "Supplier": "supplier_name"}
 # Defaults for a party created from the router, matching what TX Manager and the existing masters use.
@@ -635,6 +638,7 @@ def _payload(doc, fees=None, statuses=None):
         "signals": signals, "candidates": _data(doc.candidates_json) or {}, "reference": source.get("reference", ""),
         "narrative": "\n".join(str(source.get(k) or "") for k in ("transaction_description", "detail_description", "extra_description", "remarks") if source.get(k)),
         "fees": fees or [], "notes": doc.notes or "", "parent_movement": doc.parent_movement or "",
+        "waiting_for_invoice": doc.get("review_status") == WAITING,
     }
 
 
@@ -723,9 +727,13 @@ def _is_sadad(source):
     return str((_data(source) or {}).get("parser_family") or "").upper() == "SADAD"
 
 
-def _shown_in_tab(tab, kind, parent_movement):
-    """Fees are shown under their main line, never as lines of their own."""
-    if kind == "BANK_CHARGE" and (tab == "deferred" or parent_movement):
+def _shown_in_tab(tab, kind, parent_movement, engine_state=None, review_status=None):
+    """Fees are shown under their main line, never as lines of their own. A line waiting for its invoice shows only there."""
+    if kind == "BANK_CHARGE" and (tab in ("deferred", "invoice") or parent_movement):
+        return False
+    if engine_state is not None and engine_state not in TABS[tab]:
+        return False
+    if tab in ("needs", "deferred", "invoice") and review_status is not None and (review_status == WAITING) != (tab == "invoice"):
         return False
     return True
 
@@ -759,8 +767,12 @@ def list_inbox(tab="needs", bank="ALL", search="", start=0, limit=50, kind_group
         filters["name"] = ["not in", confirmation_names]
     if bank != "ALL":
         filters["source_key"] = ["like", bank + "-%"]
-    if tab == "deferred":
+    if tab in ("deferred", "invoice"):
         filters["kind"] = ["!=", "BANK_CHARGE"]
+    if tab == "invoice":
+        filters["review_status"] = WAITING
+    elif tab in ("needs", "deferred"):
+        filters["review_status"] = ["!=", WAITING]
     if kind_group == "SADAD":
         filters["source_json"] = ["like", '%"parser_family":"SADAD"%']
     elif kind_group != "ALL":
@@ -790,14 +802,14 @@ def list_inbox(tab="needs", bank="ALL", search="", start=0, limit=50, kind_group
         count_filters["name"] = ["not in", confirmation_names]
     if bank != "ALL":
         count_filters["source_key"] = ["like", bank + "-%"]
-    visible = frappe.get_list(DOCTYPE, filters=count_filters, or_filters=or_filters, fields=["engine_state", "kind", "parent_movement", "source_json"], limit_page_length=0)
-    counts = {tab_name: sum(1 for row in visible if row.engine_state in states and _shown_in_tab(tab_name, row.kind, row.parent_movement))
-              for tab_name, states in TABS.items()}
+    visible = frappe.get_list(DOCTYPE, filters=count_filters, or_filters=or_filters, fields=["engine_state", "kind", "parent_movement", "source_json", "review_status"], limit_page_length=0)
+    counts = {tab_name: sum(1 for row in visible if _shown_in_tab(tab_name, row.kind, row.parent_movement, row.engine_state, getattr(row, "review_status", None)))
+              for tab_name in TABS}
     counts["confirm"] = len(confirmations)
     kind_counts = {"ALL": counts[tab]}
     for group, kinds in KIND_GROUPS.items():
-        kind_counts[group] = sum(1 for row in visible if row.engine_state in TABS[tab] and row.kind in kinds and _shown_in_tab(tab, row.kind, row.parent_movement))
-    kind_counts["SADAD"] = sum(1 for row in visible if row.engine_state in TABS[tab] and _is_sadad(row.source_json) and _shown_in_tab(tab, row.kind, row.parent_movement))
+        kind_counts[group] = sum(1 for row in visible if row.kind in kinds and _shown_in_tab(tab, row.kind, row.parent_movement, row.engine_state, getattr(row, "review_status", None)))
+    kind_counts["SADAD"] = sum(1 for row in visible if _is_sadad(row.source_json) and _shown_in_tab(tab, row.kind, row.parent_movement, row.engine_state, getattr(row, "review_status", None)))
     return {"items": items, "counts": counts, "kind_counts": kind_counts, "has_more": len(rows) == limit, "next_start": start + len(rows)}
 
 
@@ -1070,6 +1082,37 @@ def _lock(name, modified):
     if str(doc.modified) != str(modified):
         frappe.throw(_("This movement changed since you opened it. Refresh and try again."))
     return doc
+
+
+def _set_waiting(doc, waiting, decision):
+    previous = doc.review_status
+    doc.review_status = WAITING if waiting else "PENDING"
+    doc.append("audit", {"reviewer": frappe.session.user, "reviewed_at": now_datetime(),
+                         "previous_json": _json({"review_status": previous}), "decision_json": _json(decision)})
+    doc.flags.snb_router_write = True
+
+
+@frappe.whitelist(methods=["POST"])
+def wait_for_invoice(name, modified, waiting=1):
+    """Park an unposted supplier payment until its invoice arrives, or take it back. Changes no accounting record."""
+    _require("write")
+    doc = _lock(name, modified)
+    waiting = bool(int(waiting))
+    if waiting and (doc.direction != "DEBIT" or doc.erp_document or doc.engine_state not in TABS["invoice"]):
+        frappe.throw(_("Only an unposted payment can wait for its invoice."))
+    _set_waiting(doc, waiting, {"waiting_for_invoice": waiting})
+    doc.save()
+    return get_movement(name)
+
+
+def release_waiting(name, decision):
+    """An invoice arrived for a parked payment: back to the queue. Called by the supplier inbox on insert, whoever inserts it,
+    so it is written as the router (flagged, audited); it changes only review_status."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    if doc.review_status != WAITING:
+        return
+    _set_waiting(doc, False, decision)
+    doc.save(ignore_permissions=True)
 
 
 def _ensure_counterparty(doc, label, selected_counterparty=""):
