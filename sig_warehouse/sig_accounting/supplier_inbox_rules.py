@@ -18,9 +18,9 @@ QTY_TOLERANCE = 0.001
 MIN_PAIR_SCORE = 0.3
 
 
-def money(value):
+def money(value, digits=2):
     try:
-        return round(float(value or 0), 2)
+        return round(float(value or 0), digits)
     except (TypeError, ValueError):
         return 0.0
 
@@ -148,20 +148,24 @@ def ocr_lines(ocr):
     for r in rows:
         if not isinstance(r, dict):
             continue
-        desc = str(r.get("description") or r.get("name") or "").strip()
-        qty = money(r.get("qty") or r.get("quantity"))
-        rate = money(r.get("unit_price") or r.get("rate"))
-        amount = money(r.get("net_amount") or r.get("amount"))
-        if not rate and qty and amount:
-            rate = round(amount / qty, 4)
-        if not amount and qty and rate:
-            amount = money(qty * rate)
-        if not qty and rate and amount:
-            qty = round(amount / rate, 3)
-        if desc or amount:
-            out.append({"description": desc[:300], "qty": qty, "uom": str(r.get("unit") or r.get("uom") or "")[:40],
-                        "rate": rate, "amount": amount})
+        line = complete_line({"description": str(r.get("description") or r.get("name") or "").strip()[:1000],
+                              "qty": r.get("qty") or r.get("quantity"), "uom": str(r.get("unit") or r.get("uom") or "")[:40],
+                              "rate": r.get("unit_price") or r.get("rate"), "amount": r.get("net_amount") or r.get("amount")})
+        if line["description"] or line["amount"]:
+            out.append(line)
     return out
+
+
+def complete_line(r):
+    """qty, rate and amount of an invoice line, the missing one derived from the other two."""
+    qty, rate, amount = money(r.get("qty"), 3), money(r.get("rate"), 4), money(r.get("amount"))
+    if not rate and qty and amount:
+        rate = round(amount / qty, 4)
+    if not amount and qty and rate:
+        amount = money(qty * rate)
+    if not qty and rate and amount:
+        qty = round(amount / rate, 3)
+    return {"description": r.get("description") or "", "qty": qty, "uom": r.get("uom") or "", "rate": rate, "amount": amount}
 
 
 def _words(*texts):

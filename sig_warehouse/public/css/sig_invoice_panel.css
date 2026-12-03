@@ -2,7 +2,7 @@
 .sig-si-panel {
     --sig-navy: #081C44; --sig-blue: #1E7FFC; --sig-pale: #EEF7FC;
     --sig-ok: #1a7a3d; --sig-ok-bg: #eafaf0; --sig-warn: #8a6d00; --sig-warn-bg: #fff8e1; --sig-bad: #a4211f; --sig-bad-bg: #fdecec;
-    display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; align-items: start; text-align: start;
+    display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 14px; align-items: start; text-align: start;
 }
 .sig-si-panel.is-stack { grid-template-columns: minmax(0, 1fr); margin-top: 10px; }
 .sig-si-panel .sig-si-photo-wrap, .sig-si-panel .sig-si-side { border: 1px solid var(--border-color); border-radius: 10px; background: var(--card-bg); }
@@ -30,6 +30,15 @@
 .sig-si-lines td, .sig-si-lines th { padding: 4px 3px; border-bottom: 1px solid #eef1f5; vertical-align: top; }
 .sig-si-lines .num { text-align: end; white-space: nowrap; }
 .sig-si-lines select { margin-top: 3px; }
+.sig-si-line { padding: 6px 0; border-bottom: 1px dashed #e4e8ee; }
+.sig-si-line-head { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; align-items: start; }
+.sig-si-line-head b { padding-top: 4px; color: var(--text-muted); font-size: 11px; }
+.sig-si-line-head textarea { resize: vertical; }
+.sig-si-line-nums { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 6px; margin: 4px 0 0 24px; }
+.sig-si-line-nums label { margin: 0; color: var(--text-muted); font-size: 11px; font-weight: 400; }
+.sig-si-line-pair { display: flex; gap: 6px; align-items: center; margin: 4px 0 0 24px; }
+.sig-si-line-pair select { flex: 1; min-width: 0; }
+.sig-si-line-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; }
 .sig-si-tag { padding: 1px 6px; border-radius: 6px; background: var(--sig-warn-bg); color: var(--sig-warn); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
 .sig-si-tag.is-bad { background: var(--sig-bad-bg); color: var(--sig-bad); } .sig-si-tag.is-ok { background: var(--sig-ok-bg); color: var(--sig-ok); }
 .sig-si-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }

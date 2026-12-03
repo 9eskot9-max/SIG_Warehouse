@@ -13,7 +13,7 @@
  "track_changes": 1,
  "engine": "InnoDB",
  "creation": "2026-12-03 00:00:00.000000",
- "modified": "2026-12-03 12:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "field_order": [
@@ -27,6 +27,7 @@
   "sb_evidence",
   "source_media_url",
   "mime_type",
+  "extra_pages",
   "attachment",
   "source_row_url",
   "message_text",
@@ -40,9 +41,12 @@
   "vat_amount",
   "total_amount",
   "item_summary",
+  "po_reference",
   "ocr_json",
-  "lines_json",
-  "pairing_json",
+  "sb_lines",
+  "lines",
+  "pairing_manual",
+  "line_flags",
   "sb_match",
   "supplier",
   "receipts",
@@ -125,6 +129,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "extra_pages",
+   "fieldtype": "Small Text",
+   "label": "More pages (links)",
+   "read_only": 1,
+   "description": "Later pages of the same invoice sent as separate photos, one link per line."
+  },
+  {
    "fieldname": "attachment",
    "fieldtype": "Attach",
    "label": "Uploaded file",
@@ -198,6 +209,12 @@
    "label": "Items (as read)"
   },
   {
+   "fieldname": "po_reference",
+   "fieldtype": "Data",
+   "label": "PO / delivery note on invoice",
+   "read_only": 1
+  },
+  {
    "fieldname": "ocr_json",
    "fieldtype": "Long Text",
    "label": "OCR result",
@@ -205,18 +222,29 @@
    "hidden": 1
   },
   {
-   "fieldname": "lines_json",
-   "fieldtype": "Long Text",
-   "label": "Invoice lines (as read)",
+   "fieldname": "sb_lines",
+   "fieldtype": "Section Break",
+   "label": "Invoice lines"
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "label": "Invoice lines",
+   "options": "SIG Supplier Invoice Line",
+   "description": "Read from the invoice; corrected by the reviewer. Each line is paired with a receipt line, and the Purchase Invoice takes these quantities and prices."
+  },
+  {
+   "fieldname": "pairing_manual",
+   "fieldtype": "Check",
+   "label": "Paired by hand",
    "read_only": 1,
    "hidden": 1
   },
   {
-   "fieldname": "pairing_json",
-   "fieldtype": "Long Text",
-   "label": "Line pairing",
-   "read_only": 1,
-   "hidden": 1
+   "fieldname": "line_flags",
+   "fieldtype": "Data",
+   "label": "Line checks",
+   "read_only": 1
   },
   {
    "fieldname": "sb_match",

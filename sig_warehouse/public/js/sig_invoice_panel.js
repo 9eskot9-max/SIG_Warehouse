@@ -47,8 +47,12 @@
 
         // ---- viewer: fit page by default; fit width, zoom, rotate, drag ----
         function viewer() {
-            const x = P.d.doc, url = x.attachment || x.source_media_url, pdf = isPdf(x);
-            q('.sig-si-photo-wrap').innerHTML = `<div class="sig-si-nav">${opts.nav || ''}
+            // Pages of one invoice sent as separate photos: page 1 is the main file, the rest come from extra_pages.
+            const x = P.d.doc, files = [x.attachment || x.source_media_url].concat(String(x.extra_pages || '').split(/\s+/).map((u) => u.trim()).filter(Boolean));
+            P.page = Math.min(P.page || 0, files.length - 1);
+            const url = files[P.page], pdf = isPdf({mime_type: P.page ? '' : x.mime_type, source_media_url: url});
+            const pageNav = files.length > 1 ? files.map((u, i) => `<button type="button" class="btn btn-xs ${i === P.page ? 'btn-primary' : 'btn-default'}" data-page="${i}">${t('Page')} ${i + 1}</button>`).join('') : '';
+            q('.sig-si-photo-wrap').innerHTML = `<div class="sig-si-nav">${opts.nav || ''}${pageNav}
                 ${pdf ? '' : `<button type="button" class="btn btn-default btn-xs" data-z="out">−</button><button type="button" class="btn btn-default btn-xs" data-z="in">+</button>
                 <button type="button" class="btn btn-default btn-xs" data-z="mode">${t('Fit width')}</button><button type="button" class="btn btn-default btn-xs" data-z="rot">⟳</button>`}
                 <span class="sig-si-sp"></span>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t('Open file')}</a>` : ''}
@@ -108,37 +112,54 @@
                 ${d.needs_po ? `<h3>${t('Purchase Order (required above 20,000)')}</h3>${orderBlock}` : (od.orders || []).length || x.purchase_order ? `<details><summary>${t('Purchase Order')}</summary>${orderBlock}</details>` : ''}
                 ${(od.invoices || []).length ? `<details><summary>${t('Open invoices of this supplier')} (${od.invoices.length})</summary><ul class="sig-si-docs">${od.invoices.map((i) => `<li>${docLink(i.doctype, i.name)}<span>${money(i.open != null ? i.open : i.total)}</span></li>`).join('')}</ul></details>` : ''}`;
         }
+        // Invoice lines: read by OCR, corrected here. Each line is paired with one open receipt line; the draft bills those.
+        const rowLabel = (d, r) => `${r.item_code} · ${money(r.pending_qty)} ${r.uom || ''} @ ${money(r.rate)}${d.receipts.length > 1 ? ' · ' + r.parent : ''}`;
+        function lineFlag(line, r) {
+            if (!r) return `<span class="sig-si-tag">${t('No receipt line')}</span>`;
+            const out = [];
+            if (Number(line.qty) > Number(r.pending_qty) + 0.001) out.push(`<span class="sig-si-tag is-bad">${t('Qty over')}</span>`);
+            if (!Number(r.rate)) out.push(`<span class="sig-si-tag">${t('Receipt has no price')}</span>`);
+            else if (Math.abs(Number(line.rate) - Number(r.rate)) > 0.005) out.push(`<span class="sig-si-tag">${((Number(line.rate) - Number(r.rate)) / Number(r.rate) * 100).toFixed(1)}%</span>`);
+            return out.join(' ') || `<span class="sig-si-tag is-ok">✓</span>`;
+        }
         function linesHtml(d, editable) {
-            if (!d.lines.length) return `<h3>${t('Invoice lines')}</h3><p class="text-muted">${t('No lines were read; the draft takes the receipt lines as they are.')}</p>`;
-            const byLine = {}; d.pairs.forEach((p) => { byLine[p.line] = p.row; });
-            const rows = d.rows, used = new Set(d.pairs.map((p) => p.row));
-            const rowLabel = (r) => `${r.item_code} · ${money(r.pending_qty)} ${r.uom || ''} @ ${money(r.rate)}${d.receipts.length > 1 ? ' · ' + r.parent : ''}`;
-            const flag = (line, r) => {
-                if (!r) return `<span class="sig-si-tag">${t('No receipt line')}</span>`;
-                const out = [];
-                if (Number(line.qty) > Number(r.pending_qty) + 0.001) out.push(`<span class="sig-si-tag is-bad">${t('Qty over')}</span>`);
-                if (!Number(r.rate)) out.push(`<span class="sig-si-tag">${t('Receipt has no price')}</span>`);
-                else if (Math.abs(Number(line.rate) - Number(r.rate)) > 0.005) out.push(`<span class="sig-si-tag">${((Number(line.rate) - Number(r.rate)) / Number(r.rate) * 100).toFixed(1)}%</span>`);
-                return out.join(' ') || `<span class="sig-si-tag is-ok">✓</span>`;
-            };
-            const body = d.lines.map((line, i) => {
-                const r = rows.find((x) => x.name === byLine[i]);
-                const select = editable && rows.length ? `<select class="form-control input-xs" data-pair="${i}"><option value="">${t('Not on a receipt')}</option>${rows.map((x) =>
-                    `<option value="${esc(x.name)}" ${x.name === byLine[i] ? 'selected' : ''}>${esc(rowLabel(x))}</option>`).join('')}</select>` : esc(r ? rowLabel(r) : '—');
-                return `<tr><td>${esc(line.description)}<div>${select}</div></td><td class="num">${money(line.qty)}</td><td class="num">${money(line.rate)}</td><td class="num">${money(line.amount)}</td><td>${flag(line, r)}</td></tr>`;
+            const lines = editable ? P.lines : d.lines, rows = d.rows, x = d.doc;
+            const used = new Set(lines.map((l) => l.pr_detail).filter(Boolean));
+            const net = (Number(x.total_amount) || 0) - (Number(x.vat_amount) || 0);
+            const sum = lines.reduce((a, l) => a + (Number(l.amount) || 0), 0);
+            const num = (i, f, label, v, step) => `<label>${label}<input class="form-control input-xs" type="number" min="0" step="${step}" data-line-f="${f}" data-i="${i}" value="${esc(v == null ? '' : v)}"></label>`;
+            const body = lines.map((line, i) => {
+                const r = rows.find((row) => row.name === line.pr_detail);
+                if (!editable) return `<tr><td>${esc(line.description)}<div class="text-muted">${esc(r ? rowLabel(d, r) : '—')}</div></td><td class="num">${money(line.qty)}</td><td class="num">${money(line.rate)}</td><td class="num">${money(line.amount)}</td><td>${lineFlag(line, r)}</td></tr>`;
+                const select = `<select class="form-control input-xs" data-pair="${i}"><option value="">${t('Not on a receipt')}</option>${rows.map((row) =>
+                    `<option value="${esc(row.name)}" ${row.name === line.pr_detail ? 'selected' : ''} ${used.has(row.name) && row.name !== line.pr_detail ? 'disabled' : ''}>${esc(rowLabel(d, row))}</option>`).join('')}</select>`;
+                return `<div class="sig-si-line"><div class="sig-si-line-head"><b>${i + 1}</b><textarea class="form-control input-xs" rows="2" data-line-f="description" data-i="${i}">${esc(line.description)}</textarea>
+                    <button type="button" class="btn btn-default btn-xs" data-line-del="${i}" title="${t('Remove line')}" aria-label="${t('Remove line')}">×</button></div>
+                    <div class="sig-si-line-nums">${num(i, 'qty', t('Qty'), line.qty, 'any')}${num(i, 'rate', t('Rate'), line.rate, 'any')}${num(i, 'amount', t('Amount'), line.amount, '0.01')}</div>
+                    ${rows.length ? `<div class="sig-si-line-pair">${select}${lineFlag(line, r)}</div>` : ''}</div>`;
             }).join('');
             const left = rows.filter((r) => !used.has(r.name));
+            const agree = Math.abs(sum - net) <= 1;
             return `<h3>${t('Invoice lines')} ${d.manual ? `<small>(${t('paired by hand')})</small>` : ''}</h3>
-                <table class="sig-si-lines"><thead><tr><th>${t('Line')}</th><th class="num">${t('Qty')}</th><th class="num">${t('Rate')}</th><th class="num">${t('Amount')}</th><th></th></tr></thead><tbody>${body}</tbody></table>
+                ${!lines.length ? `<p class="text-muted">${t('No lines were read. Add them from the image, or make the draft from the whole receipt.')}</p>` : ''}
+                ${editable ? body : `<table class="sig-si-lines"><thead><tr><th>${t('Line')}</th><th class="num">${t('Qty')}</th><th class="num">${t('Rate')}</th><th class="num">${t('Amount')}</th><th></th></tr></thead><tbody>${body}</tbody></table>`}
+                <div class="sig-si-line-foot"><span>${t('Lines total')} <span data-lines-sum class="${agree ? 'exact' : 'sig-si-tag'}">${money(sum)}</span> · ${t('Net')} ${money(net)}</span>
+                ${editable ? `<button type="button" class="btn btn-default btn-xs" data-line-add>+ ${t('Add line')}</button>` : ''}</div>
+                ${editable && lines.some((l) => !l.pr_detail) && rows.length ? `<p class="text-muted">${t('A line not on a receipt (freight, labour) is left off the draft; add it on the Purchase Invoice form.')}</p>` : ''}
                 ${!rows.length && d.receipts.length ? `<p class="text-muted">${t('The chosen receipts have nothing left to bill.')}</p>` : ''}
-                ${left.length ? `<details><summary>${t('Receipt lines left to bill later')} (${left.length})</summary><ul class="sig-si-docs">${left.map((r) => `<li><span>${esc(rowLabel(r))}</span></li>`).join('')}</ul>
+                ${left.length ? `<details><summary>${t('Receipt lines left to bill later')} (${left.length})</summary><ul class="sig-si-docs">${left.map((r) => `<li><span>${esc(rowLabel(d, r))}</span></li>`).join('')}</ul>
                     ${d.receipts.map((pr) => `<button type="button" class="btn btn-default btn-xs" data-close-receipt="${esc(pr)}">${t('Close')} ${esc(pr)}</button>`).join(' ')}</details>` : ''}`;
+        }
+        function redrawLines() {
+            const host = q('[data-lines]');
+            if (host) host.innerHTML = linesHtml(P.d, true);
         }
         function side() {
             const d = P.d, x = d.doc, box = q('.sig-si-side');
             const dups = (d.duplicates || []).map((p) => `<li>${esc(p.kind === 'invoice_in_erp' ? t('Already in ERP') : t('Inbox'))}: ${docLink(p.kind === 'invoice_in_erp' ? 'Purchase Invoice' : 'SIG Supplier Invoice Inbox', p.name)}</li>`).join('');
             const head = `<h3>${t('Invoice')}</h3><p><b>${esc(x.supplier || x.supplier_name_ocr || t('Unknown supplier'))}</b> · ${esc(x.invoice_number || '—')} · ${fmtDate(x.invoice_date)}<br>
-                ${t('Net')} ${money((x.total_amount || 0) - (x.vat_amount || 0))} · ${t('VAT')} ${money(x.vat_amount)} · <b>${money(x.total_amount)} SAR</b></p>`;
+                ${t('Net')} ${money((x.total_amount || 0) - (x.vat_amount || 0))} · ${t('VAT')} ${money(x.vat_amount)} · <b>${money(x.total_amount)} SAR</b>
+                ${x.po_reference ? `<br>${t('PO / delivery note on invoice')}: ${esc(x.po_reference)}` : ''}</p>`;
             if (x.status !== 'New') {
                 const pi = d.purchase_invoice, held = d.reasons.filter((r) => ['price_variance', 'zero_value_receipt'].includes(r));
                 const differs = pi && Math.abs((pi.grand_total || 0) - (x.total_amount || 0)) > 0.5;
@@ -156,13 +177,16 @@
             const cand = (d.supplier_candidates || []).map((c) => `<button type="button" class="btn btn-default btn-xs" data-cand="${esc(c.name)}">${esc(c.name)} (${c.why === 'vat' ? t('VAT number') : t('name')})</button>`).join(' ');
             const bank = (d.bank || []).map((b) => `<li><label><input type="radio" name="bank" value="${esc(b.name)}" ${b.name === x.bank_movement ? 'checked' : ''}>
                 ${docLink('SNB Movement Review', b.name)}</label><span class="${b.rank === 2 ? 'exact' : ''}">${fmtDate(b.event_date)} · ${money(Math.abs(b.amount))}${b.erp_document ? ' · ' + esc(b.erp_document) : ''}</span></li>`).join('');
+            P.lines = d.lines.map((l) => ({...l}));
+            P.manual = false;
             box.innerHTML = `${shadowHtml(d)}${reasonsHtml(d.reasons)}${dups ? `<ul class="sig-si-docs">${dups}</ul>` : ''}
                 <h3>${t('Invoice')}</h3><div class="sig-si-grid">
                 <div class="full"><label>${t('Supplier')}</label><div data-supplier></div><small class="text-muted">${t('Read as')}: ${esc(x.supplier_name_ocr || '—')}</small>${cand ? `<div>${cand}</div>` : ''}</div>
                 ${input('invoice_number', t('Invoice number'), x.invoice_number)}${input('invoice_date', t('Invoice date'), x.invoice_date, 'date')}
                 ${input('supplier_vat_number', t('Supplier VAT number'), x.supplier_vat_number, 'text', 'full')}
                 ${input('vat_amount', t('VAT'), x.vat_amount, 'number')}${input('total_amount', t('Total'), x.total_amount, 'number')}</div>
-                ${x.supplier ? receiptsHtml(d) + linesHtml(d, true) : ''}
+                ${x.po_reference ? `<p class="text-muted">${t('PO / delivery note on invoice')}: ${esc(x.po_reference)}</p>` : ''}
+                ${x.supplier ? receiptsHtml(d) : ''}<div data-lines></div>
                 ${bank && !opts.movement ? `<h3>${t('Bank payment found')}</h3><ul class="sig-si-docs">${bank}</ul>` : ''}
                 <div class="sig-si-actions"><button type="button" class="btn btn-primary btn-sm" data-act="draft">${t('Make draft Purchase Invoice')}</button>
                 <button type="button" class="btn btn-default btn-sm" data-act="save">${t('Save')}</button>
@@ -175,12 +199,27 @@
             supplier.set_value(x.supplier || '');
             box.querySelectorAll('[data-cand]').forEach((b) => b.addEventListener('click', () => supplier.set_value(b.dataset.cand)));
             box.querySelectorAll('input[name="receipt"], input[name="purchase_order"]').forEach((i) => i.addEventListener('change', () => persist()));
-            box.querySelectorAll('[data-pair]').forEach((s) => s.addEventListener('change', () => persist({pairs: pairs()})));
+            redrawLines();
             box.querySelectorAll('input[name="bank"]').forEach((r) => r.addEventListener('change', () => call('pick_bank_line', {name: x.name, expected_modified: x.modified, movement: r.value}).then(() => load())));
         }
-        function pairs() {
-            return [...el.querySelectorAll('[data-pair]')].filter((s) => s.value).map((s) => ({line: Number(s.dataset.pair), row: s.value}));
-        }
+        $(el).on('input', '[data-line-f]', function () {
+            const line = P.lines[Number(this.dataset.i)], f = this.dataset.lineF;
+            if (!line) return;
+            line[f] = f === 'description' ? this.value : this.value === '' ? null : Number(this.value);
+            if ((f === 'qty' || f === 'rate') && line.qty && line.rate) {
+                line.amount = Math.round(line.qty * line.rate * 100) / 100;
+                const a = el.querySelector(`[data-line-f="amount"][data-i="${this.dataset.i}"]`); if (a) a.value = line.amount;
+            }
+            const sum = P.lines.reduce((acc, l) => acc + (Number(l.amount) || 0), 0), out = q('[data-lines-sum]');
+            if (out) out.textContent = money(sum);
+        });
+        $(el).on('change', '[data-pair]', function () {
+            P.lines[Number(this.dataset.pair)].pr_detail = this.value || null;
+            P.manual = true;
+            persist(null, true);
+        });
+        $(el).on('click', '[data-line-add]', () => { P.lines.push({description: '', qty: null, uom: '', rate: null, amount: null, pr_detail: null}); redrawLines(); });
+        $(el).on('click', '[data-line-del]', function () { P.lines.splice(Number(this.dataset.lineDel), 1); redrawLines(); });
         function values(extra) {
             const v = {}, x = P.d.doc;
             el.querySelectorAll('[data-f]').forEach((i) => { v[i.dataset.f] = i.value; });
@@ -189,6 +228,7 @@
                 v.receipts = [...el.querySelectorAll('input[name="receipt"]:checked')].map((i) => i.value);
                 const po = el.querySelector('input[name="purchase_order"]:checked'); v.purchase_order = po ? po.value : (x.purchase_order || '');
             }
+            if (x.status === 'New') { v.lines = P.lines; v.manual = P.manual ? 1 : 0; }
             return Object.assign(v, extra || {});
         }
         const msg = (html) => { const m = q('.sig-si-msg'); if (m) m.innerHTML = html; };
@@ -231,6 +271,7 @@
         }
         $(el).on('click', '[data-act]', function () { act(this.dataset.act); });
         $(el).on('click', '[data-z]', function () { zoom(this.dataset.z); });
+        $(el).on('click', '[data-page]', function () { P.page = Number(this.dataset.page); viewer(); });
         $(el).on('click', '[data-close-receipt]', function () {
             const pr = this.dataset.closeReceipt, x = P.d.doc;
             ask({fieldname: 'reason', fieldtype: 'Small Text', label: t('Why will the rest never be billed?'), reqd: 1}, `${t('Close')} ${pr}`,

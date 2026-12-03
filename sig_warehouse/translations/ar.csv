@@ -1355,3 +1355,10 @@ No invoice received from this supplier yet.,لم تصل فاتورة من هذا
 Upload invoice,رفع فاتورة
 Stop waiting,إيقاف الانتظار
 Wait for invoice,انتظار الفاتورة
+Page,صفحة,SIG pages
+Remove line,حذف السطر,SIG pages
+"No lines were read. Add them from the image, or make the draft from the whole receipt.",لم تُقرأ أسطر. أضفها من الصورة، أو أنشئ المسودة من الاستلام كاملاً.,SIG pages
+Lines total,مجموع الأسطر,SIG pages
+Add line,إضافة سطر,SIG pages
+"A line not on a receipt (freight, labour) is left off the draft; add it on the Purchase Invoice form.",السطر غير الموجود في استلام (نقل، عمالة) لا يدخل المسودة؛ أضفه في نموذج فاتورة الشراء.,SIG pages
+PO / delivery note on invoice,أمر الشراء / سند التسليم في الفاتورة,SIG pages

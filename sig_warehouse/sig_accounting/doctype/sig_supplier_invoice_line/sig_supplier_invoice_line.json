@@ -1,0 +1,26 @@
+{
+ "doctype": "DocType",
+ "name": "SIG Supplier Invoice Line",
+ "module": "SIG Accounting",
+ "custom": 0,
+ "istable": 1,
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "creation": "2026-12-03 00:00:00.000000",
+ "modified": "2026-12-03 18:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "field_order": ["description", "qty", "uom", "rate", "amount", "cb_match", "purchase_receipt", "item_code", "pr_detail"],
+ "fields": [
+  {"fieldname": "description", "fieldtype": "Small Text", "label": "Description (as invoiced)", "in_list_view": 1, "columns": 4},
+  {"fieldname": "qty", "fieldtype": "Float", "label": "Qty", "in_list_view": 1, "columns": 1},
+  {"fieldname": "uom", "fieldtype": "Data", "label": "Unit", "in_list_view": 1, "columns": 1},
+  {"fieldname": "rate", "fieldtype": "Currency", "label": "Rate (before VAT)", "options": "SAR", "in_list_view": 1, "columns": 1},
+  {"fieldname": "amount", "fieldtype": "Currency", "label": "Amount (before VAT)", "options": "SAR", "in_list_view": 1, "columns": 1},
+  {"fieldname": "cb_match", "fieldtype": "Column Break"},
+  {"fieldname": "purchase_receipt", "fieldtype": "Link", "label": "Purchase Receipt", "options": "Purchase Receipt", "read_only": 1, "in_list_view": 1, "columns": 2},
+  {"fieldname": "item_code", "fieldtype": "Link", "label": "Received item", "options": "Item", "read_only": 1},
+  {"fieldname": "pr_detail", "fieldtype": "Data", "label": "Receipt line", "read_only": 1, "hidden": 1}
+ ],
+ "permissions": []
+}

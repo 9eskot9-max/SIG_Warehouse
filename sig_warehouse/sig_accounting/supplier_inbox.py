@@ -7,8 +7,6 @@ submits. Under SAR 10,000 an exact invoice is only FLAGGED (shadow_auto) as one 
 mode, nothing posts by itself. Native ERPNext permissions apply to every document read or made here.
 """
 
-import json
-
 import frappe
 from frappe import _
 from frappe.utils import add_days, getdate, now_datetime, strip_html
@@ -20,7 +18,9 @@ FINANCE = {"System Manager", "Accounts User", "Accounts Manager"}
 FIELDS = ["name", "modified", "status", "channel", "received_at", "sender", "conversation_label", "source_media_url",
           "mime_type", "attachment", "source_row_url", "message_text", "supplier_name_ocr", "supplier_vat_number",
           "invoice_number", "invoice_date", "subtotal", "vat_amount", "total_amount", "item_summary", "supplier",
-          "purchase_order", "purchase_invoice", "bank_movement", "notes", "pairing_json", "shadow_auto", "shadow_reason"]
+          "purchase_order", "purchase_invoice", "bank_movement", "notes", "po_reference", "line_flags", "extra_pages", "shadow_auto",
+          "shadow_reason"]
+LINE_FIELDS = ("description", "qty", "uom", "rate", "amount")
 EDITABLE = ("supplier", "purchase_order", "invoice_number", "invoice_date", "supplier_vat_number", "vat_amount",
             "total_amount", "notes")
 OPEN = ["New", "Draft Created", "Submitted"]
@@ -31,13 +31,6 @@ def _require(ptype="read"):
         frappe.throw(_("Only Finance can use the supplier invoice inbox."), frappe.PermissionError)
     if not frappe.has_permission(DOCTYPE, ptype):
         frappe.throw(_("You do not have permission for the supplier invoice inbox."), frappe.PermissionError)
-
-
-def _json(value):
-    try:
-        return json.loads(value or "{}") if isinstance(value, str) else (value or {})
-    except ValueError:
-        return {}
 
 
 def supplier_by_vat(vat_number):
@@ -121,16 +114,21 @@ def evaluate(doc):
     """
     if doc.status not in ("New", "Draft Created"):
         return
-    lines = rules.ocr_lines(doc.lines_json)
+    for row in doc.get("lines") or []:
+        row.update(rules.complete_line(row.as_dict()))
+    lines = _lines(doc)
     rows = receipt_rows([r.purchase_receipt for r in doc.get("receipts") or []])
-    saved = _json(doc.pairing_json)
-    names = {r.name for r in rows}
-    if saved.get("manual"):
-        pairs = [p for p in saved.get("pairs") or [] if p.get("row") in names and 0 <= int(p.get("line", -1)) < len(lines)]
+    byrow = {r.name: r for r in rows}
+    if doc.pairing_manual:
+        pairs = [{"line": i, "row": l.pr_detail} for i, l in enumerate(doc.lines) if l.pr_detail in byrow]
     else:
         pairs = rules.pair_lines(lines, rows)
+    paired = {p["line"]: byrow[p["row"]] for p in pairs}
+    for i, row in enumerate(doc.get("lines") or []):
+        r = paired.get(i)
+        row.pr_detail, row.purchase_receipt, row.item_code = (r.name, r.parent, r.item_code) if r else (None, None, None)
     reasons = rules.line_reasons(lines, rows, pairs, net=rules.ex_vat(doc.total_amount, doc.vat_amount)) if rows else []
-    doc.pairing_json = json.dumps({"pairs": pairs, "manual": bool(saved.get("manual")), "reasons": reasons})
+    doc.line_flags = ", ".join(reasons)
     if doc.status != "New":
         return
     item = _item(doc)
@@ -140,8 +138,12 @@ def evaluate(doc):
     doc.shadow_auto, doc.shadow_reason = int(ok), ", ".join(why)
 
 
+def _lines(doc):
+    return [{k: row.get(k) for k in LINE_FIELDS + ("pr_detail",)} for row in doc.get("lines") or []]
+
+
 def _line_reasons(doc_or_row):
-    return _json(doc_or_row.get("pairing_json")).get("reasons") or []
+    return [r for r in str(doc_or_row.get("line_flags") or "").split(", ") if r]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -167,7 +169,6 @@ def queue():
         r["reasons"] = rules.exceptions(r, duplicates=dups, line_reasons=_line_reasons(r)) if r.status == "New" else _line_reasons(r)
         r["needs_po"] = rules.needs_po(r.total_amount, r.vat_amount)
         r["pi_total"] = pi.grand_total if pi else None
-        r.pop("pairing_json", None)
         out.append(r)
     return out
 
@@ -188,19 +189,17 @@ def _detail(doc):
     basis = rules.suggested_basis(doc.total_amount, doc.vat_amount, open_docs)
     receipts = [r.purchase_receipt for r in doc.receipts]
     readable = [pr for pr in receipts if frappe.has_permission("Purchase Receipt", "read", pr)]
-    pairing = _json(doc.pairing_json)
     pi = frappe.db.get_value("Purchase Invoice", doc.purchase_invoice, ["name", "docstatus", "grand_total", "outstanding_amount"],
                              as_dict=True) if doc.purchase_invoice else None
     if pi and not frappe.has_permission("Purchase Invoice", "read", pi.name):
         pi = None
     item = _item(doc)
     dups = _duplicates(item) if doc.status == "New" else []
-    return {"doc": {k: doc.get(k) for k in FIELDS if k != "pairing_json"}, "receipts": receipts,
+    return {"doc": {k: doc.get(k) for k in FIELDS}, "receipts": receipts,
             "needs_po": rules.needs_po(doc.total_amount, doc.vat_amount),
             "supplier_candidates": candidates, "open_docs": open_docs,
             "basis": {"doctype": basis[0], "name": basis[1]} if basis else None,
-            "lines": rules.ocr_lines(doc.lines_json), "rows": receipt_rows(readable),
-            "pairs": pairing.get("pairs") or [], "manual": bool(pairing.get("manual")),
+            "lines": _lines(doc), "rows": receipt_rows(readable), "manual": bool(doc.pairing_manual),
             "duplicates": dups, "reasons": (rules.exceptions(item, duplicates=dups, line_reasons=_line_reasons(doc))
                                             if doc.status == "New" else _line_reasons(doc)),
             "shadow_auto": doc.shadow_auto, "shadow_reason": doc.shadow_reason, "purchase_invoice": pi,
@@ -258,16 +257,29 @@ def _apply(doc, values):
         if key in values:
             link_or_date = key in ("supplier", "purchase_order", "invoice_date")
             doc.set(key, (values[key] or None) if link_or_date else values[key])
+    if "lines" in values:
+        # The reviewer's corrected lines replace the read ones; a receipt line chosen by hand switches to manual pairing.
+        lines = []
+        for v in values["lines"] or []:
+            line = {k: v.get(k) for k in LINE_FIELDS}
+            line["description"] = str(line["description"] or "").strip()[:1000]
+            if any(rules.money(line[k]) < 0 for k in ("qty", "rate", "amount")):
+                frappe.throw(_("Quantities and amounts cannot be negative."))
+            if line["description"] or rules.money(line["amount"]):
+                lines.append(dict(line, pr_detail=str(v.get("pr_detail") or "") or None))
+        chosen = [l["pr_detail"] for l in lines if l["pr_detail"]]
+        if len(chosen) != len(set(chosen)):
+            frappe.throw(_("Pair each receipt line with one invoice line."))
+        doc.set("lines", lines)
+        if values.get("manual"):
+            doc.pairing_manual = 1
     if "receipts" in values:
         names = [n for n in dict.fromkeys(values["receipts"] or []) if n]
         if names != [r.purchase_receipt for r in doc.receipts]:
             doc.set("receipts", [{"purchase_receipt": n} for n in names])
-            doc.pairing_json = None  # other receipts: pair again from scratch
-    if "pairs" in values:
-        pairs = [{"line": int(p["line"]), "row": str(p["row"])} for p in values["pairs"] or [] if p.get("row")]
-        if len({p["line"] for p in pairs}) != len(pairs) or len({p["row"] for p in pairs}) != len(pairs):
-            frappe.throw(_("Pair each invoice line with one receipt line."))
-        doc.pairing_json = json.dumps({"pairs": pairs, "manual": True})
+            doc.pairing_manual = 0  # other receipts: pair again from scratch
+            for row in doc.get("lines") or []:
+                row.pr_detail = None
     for r in doc.receipts:
         pr = frappe.get_doc("Purchase Receipt", r.purchase_receipt)
         pr.check_permission("read")
@@ -319,11 +331,12 @@ def _make_draft(doc):
     else:
         from erpnext.buying.doctype.purchase_order.purchase_order import make_purchase_invoice
         pi = make_purchase_invoice(doc.purchase_order)
-    lines = rules.ocr_lines(doc.lines_json)
-    pairs = _json(doc.pairing_json).get("pairs") or []
-    if receipts and pairs:
-        by_row = {p["row"]: lines[int(p["line"])] for p in pairs if int(p["line"]) < len(lines)}
-        keep = [it for it in pi.items if it.pr_detail in by_row]
+    by_row = {l.pr_detail: l for l in doc.get("lines") or [] if l.pr_detail}
+    if receipts and doc.get("lines"):
+        # Lines were read: bill exactly the paired receipt lines. Unpaired invoice lines (freight...) go on the draft by hand.
+        if not by_row:
+            frappe.throw(_("Pair at least one invoice line with a receipt line."))
+        keep = [it for it in pi.get("items") if it.pr_detail in by_row]
         for it in keep:
             line = by_row[it.pr_detail]
             if line.get("qty"):
@@ -550,7 +563,6 @@ def for_movement(movement):
         r["rank"] = rules.bank_match_rank(r, move)
         r["pi"] = pi
         r["reasons"] = rules.exceptions(r, line_reasons=_line_reasons(r)) if r.status == "New" else _line_reasons(r)
-        r.pop("pairing_json", None)
         out.append(r)
     out.sort(key=lambda r: -r["rank"])  # stable: newest first within a rank
     return {"supplier": supplier, "amount": amount, "items": out[:20], "waiting": m.review_status == "DEFERRED",
